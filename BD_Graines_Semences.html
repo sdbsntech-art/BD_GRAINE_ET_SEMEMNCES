@@ -1,0 +1,3247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PRONASEF — Base de Données Semences Forestières</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="assets/logo.png" type="image/png">
+<script src="security.js"></script>
+<script src="utils.js"></script>
+<script>
+// Anti-inspection et sécurisation UI
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) || (e.ctrlKey && e.key === 'U')) {
+    e.preventDefault();
+  }
+});
+</script>
+<style>
+  :root {
+    --bg: #0f1a0f;
+    --bg2: #162016;
+    --bg3: #1e2e1e;
+    --surface: #243424;
+    --surface2: #2e422e;
+    --border: #3a5a3a;
+    --accent: #7ab648;
+    --accent2: #a8d66e;
+    --accent3: #c8f08a;
+    --gold: #d4a84b;
+    --gold2: #e8c678;
+    --text: #e8f4e0;
+    --text2: #a8c498;
+    --text3: #6a8c5a;
+    --danger: #e05050;
+    --warning: #e0a030;
+    --info: #4a8cb8;
+    --radius: 8px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.5);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* === SIDEBAR === */
+  .sidebar {
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
+    width: 260px;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    z-index: 100;
+  }
+
+  .sidebar-logo {
+    padding: 24px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo-icon {
+    font-size: 28px;
+    margin-bottom: 8px;
+  }
+
+  .logo-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    color: var(--accent3);
+    line-height: 1.3;
+  }
+
+  .logo-sub {
+    font-size: 10px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-top: 4px;
+  }
+
+  .sidebar-nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 0;
+  }
+
+  .nav-section {
+    padding: 8px 16px 4px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text3);
+    font-weight: 500;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 14px;
+    color: var(--text2);
+    border-left: 3px solid transparent;
+  }
+
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active {
+    background: var(--bg3);
+    color: var(--accent3);
+    border-left-color: var(--accent);
+  }
+
+  .nav-item .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-count {
+    margin-left: auto;
+    background: var(--surface);
+    color: var(--accent2);
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 20px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .sidebar-footer {
+    padding: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  /* === MAIN CONTENT === */
+  .main {
+    margin-left: 260px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .topbar {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .page-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    color: var(--text);
+    flex: 1;
+  }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 6px 12px;
+    gap: 8px;
+    width: 260px;
+  }
+
+  .search-box input {
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    width: 100%;
+  }
+
+  .search-box input::placeholder { color: var(--text3); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: var(--radius);
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0f1a0f;
+  }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+
+  .btn-ghost {
+    background: var(--surface);
+    color: var(--text2);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { background: var(--surface2); color: var(--text); }
+
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-danger:hover { opacity: 0.85; }
+
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  /* === CONTENT AREA === */
+  .content { padding: 28px; flex: 1; }
+
+  /* === PAGES === */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* === STATS CARDS === */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .stat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s;
+  }
+
+  .stat-card:hover { transform: translateY(-2px); }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent);
+  }
+
+  .stat-card.gold::before { background: var(--gold); }
+  .stat-card.info::before { background: var(--info); }
+  .stat-card.warning::before { background: var(--warning); }
+
+  .stat-icon { font-size: 24px; margin-bottom: 12px; }
+  .stat-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 32px;
+    font-weight: 500;
+    color: var(--accent3);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .stat-card.gold .stat-value { color: var(--gold2); }
+  .stat-card.info .stat-value { color: #80c8e8; }
+  .stat-card.warning .stat-value { color: var(--warning); }
+
+  .stat-label { font-size: 12px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; }
+  .stat-sub { font-size: 11px; color: var(--text3); margin-top: 8px; }
+
+  /* === TABLE === */
+  .table-container {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .table-header {
+    display: flex;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+
+  .table-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    flex: 1;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  thead th {
+    background: var(--bg3);
+    padding: 10px 16px;
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text3);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(58,90,58,0.3);
+    transition: background 0.15s;
+  }
+
+  tbody tr:hover { background: var(--bg3); }
+  tbody tr:last-child { border-bottom: none; }
+
+  td {
+    padding: 10px 16px;
+    color: var(--text2);
+    vertical-align: middle;
+  }
+
+  td.primary { color: var(--text); font-weight: 500; }
+  td.mono { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--accent2); }
+  td.muted { color: var(--text3); font-size: 12px; }
+
+  /* === BADGES === */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .badge-green { background: rgba(122,182,72,0.15); color: var(--accent2); }
+  .badge-gold { background: rgba(212,168,75,0.15); color: var(--gold2); }
+  .badge-blue { background: rgba(74,140,184,0.15); color: #80c8e8; }
+  .badge-red { background: rgba(224,80,80,0.15); color: #f08080; }
+  .badge-orange { background: rgba(224,160,48,0.15); color: var(--warning); }
+
+  /* === FORMS === */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 640px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow);
+    animation: modalIn 0.25s ease;
+  }
+
+  @keyframes modalIn {
+    from { opacity: 0; transform: scale(0.96) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .modal-head {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .modal-head h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    flex: 1;
+  }
+
+  .modal-body {
+    padding: 24px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .modal-foot {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .form-row.single { grid-template-columns: 1fr; }
+  .form-row.triple { grid-template-columns: 1fr 1fr 1fr; }
+
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+
+  .form-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text3);
+    font-weight: 500;
+  }
+
+  .form-label .required { color: var(--danger); margin-left: 2px; }
+
+  .form-input, .form-select, .form-textarea {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 9px 12px;
+    color: var(--text);
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(122,182,72,0.15);
+  }
+
+  .form-select option { background: var(--bg3); }
+
+  .form-textarea { resize: vertical; min-height: 80px; }
+
+  .form-hint { font-size: 11px; color: var(--text3); }
+
+  /* === DASHBOARD === */
+  .welcome-banner {
+    background: linear-gradient(135deg, var(--bg3) 0%, var(--surface) 100%);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .welcome-banner::before {
+    content: '🌿';
+    position: absolute;
+    right: 32px;
+    font-size: 80px;
+    opacity: 0.15;
+    pointer-events: none;
+  }
+
+  .welcome-text h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 26px;
+    color: var(--accent3);
+    margin-bottom: 6px;
+  }
+
+  .welcome-text p { color: var(--text2); font-size: 14px; line-height: 1.6; }
+
+  .activity-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-top: 20px;
+  }
+
+  .activity-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .activity-card-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .activity-list { padding: 0; }
+
+  .activity-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 18px;
+    border-bottom: 1px solid rgba(58,90,58,0.2);
+    font-size: 13px;
+    transition: background 0.15s;
+  }
+
+  .activity-item:hover { background: var(--bg3); }
+  .activity-item:last-child { border-bottom: none; }
+
+  .activity-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot-green { background: var(--accent); }
+  .dot-gold { background: var(--gold); }
+  .dot-blue { background: var(--info); }
+  .dot-orange { background: var(--warning); }
+
+  .activity-name { flex: 1; color: var(--text2); }
+  .activity-meta { font-size: 11px; color: var(--text3); }
+
+  /* === PROGRESS BAR === */
+  .progress-bar {
+    height: 4px;
+    background: var(--surface);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--accent);
+    transition: width 0.5s ease;
+  }
+
+  /* === PAGINATION === */
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text3);
+  }
+
+  .pagination-controls { display: flex; gap: 4px; }
+
+  .page-btn {
+    width: 30px; height: 30px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    transition: all 0.15s;
+  }
+
+  .page-btn:hover { background: var(--surface); color: var(--text); }
+  .page-btn.active { background: var(--accent); color: #0f1a0f; border-color: var(--accent); font-weight: 600; }
+
+  /* === DETAIL VIEW === */
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .detail-field {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+  }
+
+  .detail-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text3); margin-bottom: 6px; }
+  .detail-value { font-size: 14px; color: var(--text); }
+  .detail-value.mono { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--accent2); }
+
+  /* === TOAST === */
+  .toast-container {
+    position: fixed;
+    top: 20px; right: 20px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .toast {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: toastIn 0.3s ease;
+    min-width: 280px;
+    box-shadow: var(--shadow);
+  }
+
+  .toast.success { border-left: 3px solid var(--accent); }
+  .toast.error { border-left: 3px solid var(--danger); }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* === FILTER BAR === */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .filter-label { font-size: 12px; color: var(--text3); font-weight: 500; }
+
+  .filter-select {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    color: var(--text2);
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    outline: none;
+  }
+
+  .filter-select:focus { border-color: var(--accent); }
+  .filter-select option { background: var(--bg3); }
+
+  /* === SCROLLBAR === */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--surface2); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .sidebar { width: 200px; }
+    .main { margin-left: 200px; }
+    .activity-grid { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; }
+    .form-row.triple { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 768px) {
+    .sidebar { width: 60px; overflow-x: hidden; }
+    .sidebar-logo { padding: 16px 0; border-bottom: none; text-align: center; }
+    .logo-title, .logo-sub, .nav-section, .nav-count, .sidebar-footer { display: none; }
+    .nav-item { padding: 16px; justify-content: center; font-size: 0; }
+    .nav-item .nav-icon { font-size: 20px; margin: 0; width: auto; }
+    .main { margin-left: 60px; }
+    .topbar { padding: 0 16px; flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 10px; gap: 8px; }
+    .page-title { font-size: 16px; width: 100%; flex: none; }
+    .search-box { width: 100%; order: 3; margin-top: 4px; }
+    .content { padding: 16px; }
+    .stats-grid { grid-template-columns: 1fr; }
+    .table-container { overflow-x: auto; max-width: calc(100vw - 92px); }
+    .filter-bar { flex-direction: column; align-items: stretch; }
+    .filter-select { width: 100%; }
+    .welcome-banner { padding: 20px; }
+    .welcome-banner::before { display: none; }
+    #saisie-tabs { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 8px; }
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    background: var(--surface);
+    color: var(--text2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .chip:hover, .chip.active { background: var(--accent); color: #0f1a0f; border-color: var(--accent); }
+
+  .section-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0 16px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text3);
+  }
+  .section-divider::before, .section-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 48px 24px;
+    color: var(--text3);
+  }
+
+  .empty-state .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.5; }
+  .empty-state p { font-size: 14px; }
+
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon"><img src="assets/logo.png" alt="PRONASEF Logo" style="width:36px; height:36px; border-radius:8px; object-fit:cover;"></div>
+    <div class="logo-title">PRONASEF</div>
+    <div class="logo-sub">Base Semences Forestières · 2015</div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section">Navigation</div>
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <span class="nav-icon">🏠</span> Tableau de bord
+    </div>
+    <div class="nav-section">Catalogue</div>
+    <div class="nav-item" onclick="showPage('especes')">
+      <span class="nav-icon">🌿</span> Espèces
+      <span class="nav-count" id="cnt-especes">0</span>
+    </div>
+    <div class="nav-item" onclick="showPage('genres')">
+      <span class="nav-icon">🔬</span> Genres
+      <span class="nav-count" id="cnt-genres">0</span>
+    </div>
+    <div class="nav-section">Stock &amp; Lots</div>
+    <div class="nav-item" onclick="showPage('lots')">
+      <span class="nav-icon">📦</span> Lots
+      <span class="nav-count" id="cnt-lots">0</span>
+    </div>
+    <div class="nav-item" onclick="showPage('essais')">
+      <span class="nav-icon">🧪</span> Essais de germination
+      <span class="nav-count" id="cnt-essais">0</span>
+    </div>
+    <div class="nav-section">Logistique</div>
+    <div class="nav-item" onclick="showPage('fournisseurs')">
+      <span class="nav-icon">🏭</span> Fournisseurs
+      <span class="nav-count" id="cnt-fournisseurs">0</span>
+    </div>
+    <div class="nav-item" onclick="showPage('provenances')">
+      <span class="nav-icon">📍</span> Provenances
+      <span class="nav-count" id="cnt-provenances">0</span>
+    </div>
+    <div class="nav-item" onclick="showPage('expeditions')">
+      <span class="nav-icon">🚚</span> Expéditions
+      <span class="nav-count" id="cnt-expeditions">0</span>
+    </div>
+    <div class="nav-item" onclick="showPage('destinataires')">
+      <span class="nav-icon">👥</span> Destinataires
+      <span class="nav-count" id="cnt-destinataires">0</span>
+    </div>
+    <div class="nav-section">Finances</div>
+    <div class="nav-item" onclick="showPage('reglements')">
+      <span class="nav-icon">💳</span> Règlements
+      <span class="nav-count" id="cnt-reglements">0</span>
+    </div>
+    <div class="nav-section">Référentiel</div>
+    <div class="nav-item" onclick="showPage('pays')">
+      <span class="nav-icon">🌍</span> Pays &amp; Régions
+      <span class="nav-count" id="cnt-pays">0</span>
+    </div>
+    <div class="nav-section">Saisie manuelle</div>
+    <div class="nav-item" onclick="showPage('saisie')">
+      <span class="nav-icon">📝</span> Saisie des données
+    </div>
+    <div class="nav-item" onclick="showPage('import')">
+      <span class="nav-icon">📂</span> Importer CSV
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    Atelier 10–12 · 2015 · OCTOB16<br>
+    <span style="color:var(--accent2)">●</span> Base active
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <div class="topbar">
+    <div class="page-title" id="page-title">Tableau de bord</div>
+    <div class="search-box">
+      <span>🔍</span>
+      <input type="text" id="global-search" placeholder="Rechercher…" oninput="onSearch()">
+    </div>
+    <button class="btn btn-ghost btn-sm" title="Sauvegarder en JSON" onclick="if(window.Utils){Utils.exportDBJSON(db);toast('Sauvegarde JSON téléchargée ✓','success');}">💾 JSON</button>
+    <label class="btn btn-ghost btn-sm" title="Restaurer depuis JSON" style="cursor:pointer">
+      📂 Restaurer
+      <input type="file" accept=".json" style="display:none" onchange="if(window.Utils)Utils.importDBJSON(this.files[0],function(d){Object.assign(db,d);renderAll();updateCounts();toast('Base restaurée ✓','success');},function(e){toast(e,'error');})">
+    </label>
+    <button class="btn btn-primary" id="add-btn" onclick="openAddModal()">
+      ＋ Nouveau
+    </button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="page-dashboard" class="page content active">
+    <div class="welcome-banner">
+      <div class="welcome-text">
+        <h2>Base de Données Semences et Graines — PRONASEF</h2>
+        <p>Programme National de Semences Forestières du Sénégal.<br>
+        81 espèces · 57 genres botaniques · Atelier 10–12 novembre 2015 · Données réelles extraites.</p>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon">🌿</div>
+        <div class="stat-value" id="dash-especes">24</div>
+        <div class="stat-label">Espèces répertoriées</div>
+        <div class="stat-sub">Genres : <span id="dash-genres">8</span></div>
+      </div>
+      <div class="stat-card gold">
+        <div class="stat-icon">📦</div>
+        <div class="stat-value" id="dash-lots">67</div>
+        <div class="stat-label">Lots en stock</div>
+        <div class="stat-sub">Poids total : <span id="dash-poids">4 250</span> kg</div>
+      </div>
+      <div class="stat-card info">
+        <div class="stat-icon">🚚</div>
+        <div class="stat-value" id="dash-expeditions">38</div>
+        <div class="stat-label">Expéditions</div>
+        <div class="stat-sub">Bordereaux : <span id="dash-bordereaux">12</span></div>
+      </div>
+      <div class="stat-card warning">
+        <div class="stat-icon">🏭</div>
+        <div class="stat-value" id="dash-fournisseurs">15</div>
+        <div class="stat-label">Fournisseurs actifs</div>
+        <div class="stat-sub">Pays : <span id="dash-pays">6</span></div>
+      </div>
+    </div>
+
+    <div class="activity-grid">
+      <div class="activity-card">
+        <div class="activity-card-head">🧪 Taux de germination par espèce</div>
+        <div class="activity-list" id="germination-list"></div>
+      </div>
+      <div class="activity-card">
+        <div class="activity-card-head">📦 Lots récents</div>
+        <div class="activity-list" id="lots-recents-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ESPECES -->
+  <div id="page-especes" class="page content">
+    <div class="table-container">
+      <div class="filter-bar">
+        <span class="filter-label">Genre :</span>
+        <select class="filter-select" id="filter-genre-espece" onchange="renderEspeces()">
+          <option value="">Tous</option>
+        </select>
+        <span class="filter-label">Famille :</span>
+        <select class="filter-select" id="filter-famille-espece" onchange="renderEspeces()">
+          <option value="">Toutes</option>
+        </select>
+      </div>
+      <div class="table-header">
+        <span class="table-title">Liste des Espèces</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('especes')">⬇ Export CSV</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortTable('especes','codeespece')">Code ↕</th>
+            <th onclick="sortTable('especes','nom')">Nom espèce ↕</th>
+            <th>Genre</th>
+            <th>Famille</th>
+            <th>Semis (min–max)</th>
+            <th>Germination</th>
+            <th>Traitement</th>
+            <th>Écologie</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-especes"></tbody>
+      </table>
+      <div class="pagination" id="pag-especes"></div>
+    </div>
+  </div>
+
+  <!-- GENRES -->
+  <div id="page-genres" class="page content">
+    <div class="table-container">
+      <div class="table-header">
+        <span class="table-title">Genres botaniques</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('genres')">⬇ Export CSV</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Nom Genre</th>
+            <th>Famille</th>
+            <th>Nb Espèces</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-genres"></tbody>
+      </table>
+      <div class="pagination" id="pag-genres"></div>
+    </div>
+  </div>
+
+  <!-- LOTS -->
+  <div id="page-lots" class="page content">
+    <div class="table-container">
+      <div class="filter-bar">
+        <span class="filter-label">Espèce :</span>
+        <select class="filter-select" id="filter-espece-lots" onchange="renderLots()">
+          <option value="">Toutes</option>
+        </select>
+        <span class="filter-label">Fournisseur :</span>
+        <select class="filter-select" id="filter-fourn-lots" onchange="renderLots()">
+          <option value="">Tous</option>
+        </select>
+      </div>
+      <div class="table-header">
+        <span class="table-title">Gestion des Lots</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('lots')">⬇ Export CSV</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Code Lot</th>
+            <th>Espèce</th>
+            <th>Fournisseur</th>
+            <th>Provenance</th>
+            <th>Date récolte</th>
+            <th>Poids init. (kg)</th>
+            <th>Poids restant (kg)</th>
+            <th>Hygro. (%)</th>
+            <th>Mélange</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-lots"></tbody>
+      </table>
+      <div class="pagination" id="pag-lots"></div>
+    </div>
+  </div>
+
+  <!-- ESSAIS -->
+  <div id="page-essais" class="page content">
+    <div class="table-container">
+      <div class="filter-bar">
+        <span class="filter-label">Lot :</span>
+        <select class="filter-select" id="filter-lot-essais" onchange="renderEssais()">
+          <option value="">Tous</option>
+        </select>
+      </div>
+      <div class="table-header">
+        <span class="table-title">Essais de Germination</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('essais')">⬇ Export CSV</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Code Essai</th>
+            <th>Lot</th>
+            <th>Date</th>
+            <th>Taux (%)</th>
+            <th>Significatif</th>
+            <th>Note</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-essais"></tbody>
+      </table>
+      <div class="pagination" id="pag-essais"></div>
+    </div>
+  </div>
+
+  <!-- FOURNISSEURS -->
+  <div id="page-fournisseurs" class="page content">
+    <div class="table-container">
+      <div class="filter-bar">
+        <span class="filter-label">Pays :</span>
+        <select class="filter-select" id="filter-pays-fourn" onchange="renderFournisseurs()">
+          <option value="">Tous</option>
+        </select>
+      </div>
+      <div class="table-header">
+        <span class="table-title">Fournisseurs</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('fournisseurs')">⬇ Export CSV</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Nom fournisseur</th>
+            <th>Pays</th>
+            <th>Adresse</th>
+            <th>Téléphone</th>
+            <th>Fax</th>
+            <th>Nb Lots</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-fournisseurs"></tbody>
+      </table>
+      <div class="pagination" id="pag-fournisseurs"></div>
+    </div>
+  </div>
+
+  <!-- PROVENANCES -->
+  <div id="page-provenances" class="page content">
+    <div class="table-container">
+      <div class="table-header">
+        <span class="table-title">Provenances des Lots</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('provenances')">⬇ Export CSV</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Désignation</th>
+            <th>Région</th>
+            <th>Pays</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-provenances"></tbody>
+      </table>
+      <div class="pagination" id="pag-provenances"></div>
+    </div>
+  </div>
+
+  <!-- EXPEDITIONS -->
+  <div id="page-expeditions" class="page content">
+    <div class="table-container">
+      <div class="table-header">
+        <span class="table-title">Expéditions</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('expeditions')">⬇ Export CSV</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>N° Bordereau</th>
+            <th>Lot expédié</th>
+            <th>Destinataire</th>
+            <th>Poids (kg)</th>
+            <th>Prix (FCFA)</th>
+            <th>Date</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-expeditions"></tbody>
+      </table>
+      <div class="pagination" id="pag-expeditions"></div>
+    </div>
+  </div>
+
+  <!-- DESTINATAIRES -->
+  <div id="page-destinataires" class="page content">
+    <div class="table-container">
+      <div class="table-header">
+        <span class="table-title">Destinataires</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('destinataires')">⬇ Export CSV</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Nom</th>
+            <th>Pays</th>
+            <th>Adresse</th>
+            <th>Téléphone</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-destinataires"></tbody>
+      </table>
+      <div class="pagination" id="pag-destinataires"></div>
+    </div>
+  </div>
+
+  <!-- REGLEMENTS -->
+  <div id="page-reglements" class="page content">
+    <div class="table-container">
+      <div class="table-header">
+        <span class="table-title">Règlements Fournisseurs</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Fournisseur</th>
+            <th>Lot</th>
+            <th>Montant (FCFA)</th>
+            <th>Date</th>
+            <th>Mode</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-reglements"></tbody>
+      </table>
+      <div class="pagination" id="pag-reglements"></div>
+    </div>
+  </div>
+
+  <!-- PAYS -->
+  <div id="page-pays" class="page content">
+    <div class="table-container">
+      <div class="table-header">
+        <span class="table-title">Pays &amp; Régions</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('pays')">⬇ Export CSV</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Code Pays</th>
+            <th>Nom du Pays</th>
+            <th>Région</th>
+            <th>Nb Fournisseurs</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-pays"></tbody>
+      </table>
+      <div class="pagination" id="pag-pays"></div>
+    </div>
+  </div>
+
+  <!-- SAISIE MANUELLE -->
+  <div id="page-saisie" class="page content">
+
+    <div style="margin-bottom:24px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px 24px;">
+      <div style="font-family:'Playfair Display',serif;font-size:20px;color:var(--accent3);margin-bottom:6px;">📝 Saisie manuelle des données</div>
+      <p style="color:var(--text2);font-size:13px;line-height:1.7">Sélectionnez la table à renseigner, remplissez le formulaire et cliquez sur <strong style="color:var(--accent2)">Ajouter l'enregistrement</strong>. Les données s'ajoutent immédiatement dans l'application.</p>
+    </div>
+
+    <!-- Onglets tables -->
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;" id="saisie-tabs">
+      <div class="chip active" onclick="switchSaisie('fournisseurs')">🏭 Fournisseurs</div>
+      <div class="chip" onclick="switchSaisie('provenances')">📍 Provenances</div>
+      <div class="chip" onclick="switchSaisie('destinataires')">👥 Destinataires</div>
+      <div class="chip" onclick="switchSaisie('lots')">📦 Lots</div>
+      <div class="chip" onclick="switchSaisie('essais')">🧪 Essais</div>
+      <div class="chip" onclick="switchSaisie('expeditions')">🚚 Expéditions</div>
+      <div class="chip" onclick="switchSaisie('bordereaux')">📋 Bordereaux</div>
+      <div class="chip" onclick="switchSaisie('reglements')">💳 Règlements</div>
+      <div class="chip" onclick="switchSaisie('pays')">🌍 Pays</div>
+    </div>
+
+    <!-- Formulaires par table -->
+    <div id="saisie-form-container"></div>
+
+    <!-- Table de prévisualisation -->
+    <div style="margin-top:28px;" id="saisie-preview-container"></div>
+  </div>
+
+  <!-- IMPORT CSV -->
+  <div id="page-import" class="page content">
+    <div style="margin-bottom:24px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px 24px;">
+      <div style="font-family:'Playfair Display',serif;font-size:20px;color:var(--accent3);margin-bottom:6px;">📂 Importer des données CSV</div>
+      <p style="color:var(--text2);font-size:13px;line-height:1.7">Exportez vos tables depuis Microsoft Access (Données externes → Exporter → Fichier texte CSV), puis importez-les ici. Les colonnes doivent correspondre exactement aux champs de chaque table.</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;" id="import-cards"></div>
+    <div id="import-result" style="margin-top:20px;"></div>
+  </div>
+</main>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-container" id="toast-container"></div>
+
+<script src="security.js"></script>
+<script src="utils.js"></script>
+<script>
+// =====================================================
+// DATABASE — données réelles issues de la BD Access
+// =====================================================
+const db = {
+  genres: [
+    {id:'8',nom:'Acacia',famille:'MIMOSACEES'},
+    {id:'16',nom:'Adansonia',famille:'BOMBACACEES'},
+    {id:'1',nom:'Aphania',famille:'SAPINDACEES'},
+    {id:'2',nom:'Erythrina',famille:'PAPILIONACEES'},
+    {id:'28',nom:'Afzelia',famille:'CESALPINIACEES'},
+    {id:'44',nom:'Albizia',famille:'MIMOSACEES'},
+    {id:'64',nom:'Anacardium',famille:'ANACARDIACEES'},
+    {id:'76',nom:'Anogeissus',famille:'COMBRETACEES'},
+    {id:'112',nom:'Azadirachta',famille:'MELIACEES'},
+    {id:'130',nom:'Balanites',famille:'BALANITACEES'},
+    {id:'136',nom:'Bauhinia',famille:'CESALPINIACEES'},
+    {id:'152',nom:'Bombax',famille:'BOMBACACEES'},
+    {id:'155',nom:'Borassus',famille:'PALMACEES'},
+    {id:'208',nom:'Carapa',famille:'MELIACEES'},
+    {id:'220',nom:'Cassia',famille:'CESALPINIACEES'},
+    {id:'228',nom:'Casuarina',famille:'CASUARINACEES'},
+    {id:'304',nom:'Cordia',famille:'BORAGINACEES'},
+    {id:'306',nom:'Cordyla',famille:'CESALPINIACEES'},
+    {id:'324',nom:'Cupressus',famille:'CUPRESSACEES'},
+    {id:'336',nom:'Dalbergia',famille:'PAPILIONACEES'},
+    {id:'340',nom:'Daniella',famille:'CESALPINIACEES'},
+    {id:'354',nom:'Detarium',famille:'CESALPINIACEES'},
+    {id:'394',nom:'Elaeis',famille:'PALMACEES'},
+    {id:'412',nom:'Eucalyptus',famille:'MYRTACEES'},
+    {id:'448',nom:'Gmelina',famille:'VERBENACEES'},
+    {id:'544',nom:'Khaya',famille:'MELIACEES'},
+    {id:'568',nom:'Leucaena',famille:'MIMOSACEES'},
+    {id:'604',nom:'Melaleuca',famille:'MYRTACEES'},
+    {id:'616',nom:'Mitragyna',famille:'RUBIACEES'},
+    {id:'622',nom:'Moringa',famille:'MORINGACEES'},
+    {id:'672',nom:'Oxytenanthera',famille:'POACEES'},
+    {id:'680',nom:'Parinari',famille:'CHRYSOBALANACEES'},
+    {id:'684',nom:'Parkia',famille:'MIMOSACEES'},
+    {id:'688',nom:'Parkinsonia',famille:'CESALPINIACEES'},
+    {id:'708',nom:'Piliostigma',famille:'CESALPINIACEES'},
+    {id:'712',nom:'Pinus',famille:'PINACEES'},
+    {id:'740',nom:'Prosopis',famille:'MIMOSACEES'},
+    {id:'744',nom:'Pterocarpus',famille:'FABACEES'},
+    {id:'791',nom:'Senna',famille:'CESALPINIACEES'},
+    {id:'792',nom:'Sclerocarya',famille:'ANACARDIACEES'},
+    {id:'820',nom:'Sterculia',famille:'STERCULIACEES'},
+    {id:'852',nom:'Tamarindus',famille:'CESALPINIACEES'},
+    {id:'872',nom:'Tectona',famille:'VERBENACEES'},
+    {id:'876',nom:'Terminalia',famille:'COMBRETACEES'},
+    {id:'948',nom:'Ziziphus',famille:'RHAMNACEES'},
+    {id:'950',nom:'Entada',famille:'MIMOSACEES'},
+    {id:'951',nom:'Afrormosia',famille:'PAPILIONACEES'},
+    {id:'952',nom:'Thevetia',famille:'APOCYNACEES'},
+    {id:'991',nom:'Butyrospermum',famille:'SAPOTACEES'},
+    {id:'992',nom:'Delonix',famille:'CESALPINIACEES'},
+    {id:'993',nom:'Hura',famille:'EUPHORBIACEES'},
+    {id:'994',nom:'Schinus',famille:'ANACARDIACEES'},
+    {id:'995',nom:'Lophira',famille:'OCHNACEES'},
+    {id:'996',nom:'Diospyros',famille:'EBENACEES'},
+    {id:'997',nom:'Trachylobium',famille:'CESALPINIACEES'},
+    {id:'998',nom:'Peltophorum',famille:'CESALPINACEES'},
+    {id:'999',nom:'Dialium',famille:'PAPILIONACEES'},
+  ],
+
+  especes: [
+    {codeespece:'8005',nom:'Acacia albida',genre:'8',famille:'MIMOSACEES',nbreGraines:5,traitement:"Tremper dans l\'eau bouillante pendant 24 à 48 h. Ou H₂SO₄ 12h + trempage eau froide 15-20 mn. Semis graines germées 48-72h conseillé.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8002',nom:'Acacia seyal',genre:'8',famille:'MIMOSACEES',nbreGraines:2,traitement:"Tremper dans l\'eau bouillante 18-24h. Ou H₂SO₄ 30 min + eau froide 10-15 mn. Semis graines germées 48h.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8075',nom:'Acacia dudegeoni',genre:'8',famille:'MIMOSACEES',nbreGraines:75,traitement:"Tremper dans l\'eau bouillante 18-24h. Ou H₂SO₄ 30 mn (fraîches) / 60 mn (âgées) + eau froide 15-20 mn.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8256',nom:'Acacia gourmaensis',genre:'8',famille:'MIMOSACEES',nbreGraines:256,traitement:"Tremper dans l\'eau bouillante 36-48h. Ou H₂SO₄ 120 mn + eau froide 10-15 mn. Semis 48-72h.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8125',nom:'Acacia holosericea',genre:'8',famille:'MIMOSACEES',nbreGraines:125,traitement:"Aucun prétraitement nécessaire. Faculté germinative très élevée: 200 à 2600 plantules/gramme.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8145',nom:'Acacia laeta',genre:'8',famille:'MIMOSACEES',nbreGraines:145,traitement:"Tremper dans eau froide 18-20h. Ou H₂SO₄ 14 mn + eau froide 5 mn. Semis graines germées 18-24h.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8165',nom:'Acacia macrostachya',genre:'8',famille:'MIMOSACEES',nbreGraines:165,traitement:"Tremper dans eau bouillante 18-24h. Ou H₂SO₄ 14 mn + eau froide 3-5 mn. Semis graines germées 24h.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8170',nom:'Acacia mangium',genre:'8',famille:'MIMOSACEES',nbreGraines:170,traitement:"Aucun prétraitement nécessaire. Amélioration possible par trempage eau froide 18-24h ou H₂SO₄ 14 mn.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8330',nom:'Acacia mellifera',genre:'8',famille:'MIMOSACEES',nbreGraines:330,traitement:"Tremper eau bouillante 36-48h voire 72h. Ou H₂SO₄ 120 mn + eau froide 10-15 mn. Semis 48-72h.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8217',nom:'Acacia nilotica var. adstringens',genre:'8',famille:'MIMOSACEES',nbreGraines:217,traitement:"H₂SO₄ 180 mn + eau froide 10-15 min. Semis graines germées 48h conseillé.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8218',nom:'Acacia nilotica var. tomentosa',genre:'8',famille:'MIMOSACEES',nbreGraines:218,traitement:"H₂SO₄ 180 mn + eau froide 10-15 min. Semis graines germées 48h conseillé.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8237',nom:'Acacia polyacantha',genre:'8',famille:'MIMOSACEES',nbreGraines:237,traitement:"Tremper eau bouillante 24-36h ou H₂SO₄ 60 mn + eau froide 10 mn. Semis graines germées 48h.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8250',nom:'Acacia raddiana',genre:'8',famille:'MIMOSACEES',nbreGraines:250,traitement:"Tremper eau bouillante 18-24h. Ou H₂SO₄ 30 min + eau froide 10-15 mn. Semis graines germées 48h.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8260',nom:'Acacia senegal',genre:'8',famille:'MIMOSACEES',nbreGraines:260,traitement:"Faculté germinative élevée si graine fraîche; perd viabilité après 2 ans. H₂SO₄ 2 min 30 + rinçage 10 min pour graines conservées.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8270',nom:'Acacia sieberiana',genre:'8',famille:'MIMOSACEES',nbreGraines:270,traitement:"Tremper eau bouillante 24-48h. Ou H₂SO₄ 30 mn (fraîches) / 60 mn (âgées) + eau froide 10-15 mn.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'8299',nom:'Acacia tortilis',genre:'8',famille:'MIMOSACEES',nbreGraines:299,traitement:"Tremper eau froide 24h. Semis graines germées 48-72h conseillé.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'16005',nom:'Adansonia digitata',genre:'16',famille:'BOMBACACEES',nbreGraines:5,traitement:"Fracturer l\'endocarpe au marteau ou par pression en étau. Tremper eau froide 24h. Semis graines germées 4-7 jours conseillé.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'951005',nom:'Afrormosia laxiflora',genre:'951',famille:'PAPILIONACEES',nbreGraines:5,traitement:"Tremper eau bouillante 16-24h. Ou H₂SO₄ 30 mn + eau froide 5-10 mn. Semis 24-48h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'28005',nom:'Afzelia africana',genre:'28',famille:'CESALPINIACEES',nbreGraines:5,traitement:"Tremper eau bouillante 36-48h. Ou H₂SO₄ 60 mn + eau froide 10-15 mn. Semis 24-48h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'44005',nom:'Albizia chevalieri',genre:'44',famille:'MIMOSACEES',nbreGraines:5,traitement:"Tremper eau froide 24-48h ou scarification légère des téguments. Ou H₂SO₄ 10 mn + eau froide 15-20 mn. Semis 5-7 jours.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'44040',nom:'Albizia lebbeck',genre:'44',famille:'MIMOSACEES',nbreGraines:40,traitement:"Tremper eau bouillante 24-48h. Ou H₂SO₄ 30 mn (fraîches) / 60 mn (âgées) + eau froide 15-20 mn. Semis 72h voire 4-5 jours.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'64005',nom:'Anacardium occidentale',genre:'64',famille:'ANACARDIACEES',nbreGraines:5,traitement:"Utiliser les graines dès leur récolte. Ou tremper en eau froide 24-48h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'76005',nom:'Anogeissus leiocarpus',genre:'76',famille:'COMBRETACEES',nbreGraines:5,traitement:"Aucun traitement nécessaire. Amélioration possible par trempage eau froide 18-24h ou H₂SO₄ 14 mn + eau froide 5-10 mn.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'1005',nom:'Aphania senegalensis',genre:'1',famille:'SAPINDACEES',nbreGraines:5,traitement:"Graines fraîches: tremper eau froide 18-24h. Ou extraire l\'amande après décorticage du fruit, semer sans traitement.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'112005',nom:'Azadirachta indica',genre:'112',famille:'MELIACEES',nbreGraines:5,traitement:"Tremper eau froide 12-18h. Ou H₂SO₄ 15 mn + eau froide 5-10 mn. Semis 18-24h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'130001',nom:'Balanites aegyptiaca',genre:'130',famille:'BALANITACEES',nbreGraines:1,traitement:"Fracturer l\'endocarpe au marteau ou en étau. Tremper eau froide 24h. Semis graines germées 4-7 jours.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'136001',nom:'Bauhinia rufescence',genre:'136',famille:'CESALPINIACEES',nbreGraines:1,traitement:"Tremper 18-24h en eau froide. Utiliser graines fraîchement récoltées; faculté germinative de l\'ordre de 3 à 7%.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'152005',nom:'Bombax costatum',genre:'152',famille:'BOMBACACEES',nbreGraines:5,traitement:"Tremper eau bouillante 20-24h. Ou H₂SO₄ 60 mn + eau froide 10 mn. Semis 24-36h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'155001',nom:'Borassus aethiopum',genre:'155',famille:'PALMACEES',nbreGraines:1,traitement:"Briser endocarpe au marteau; extraire l\'amande. Graines nues: aucun prétraitement. Trempage 30 mn eau suffit pour noyaux fissurés.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'991001',nom:'Butyrospermum parkii',genre:'991',famille:'SAPOTACEES',nbreGraines:1,traitement:"Aucun traitement nécessaire. Trempage eau froide 15-18h active germination à 48h. Utiliser graines fraîches.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'220050',nom:'Cassia siamea (voir Senna)',genre:'220',famille:'CESALPINIACEES',nbreGraines:50,traitement:"H₂SO₄ 15 mn + eau froide 10-15 mn. Semis graines germées 24h conseillé.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'220055',nom:'Cassia sieberiana',genre:'220',famille:'CESALPINIACEES',nbreGraines:55,traitement:"Tremper eau bouillante 12-16h. Ou H₂SO₄ 3 mn + eau froide 3-5 mn. Semis 15-24h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'228020',nom:'Casuarina equisetifolia',genre:'228',famille:'CASUARINACEES',nbreGraines:20,traitement:"Aucun prétraitement nécessaire. Faculté germinative des graines très élevée.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'304007',nom:'Cordia sp.',genre:'304',famille:'BORAGINACEES',nbreGraines:7,traitement:"Tremper eau froide 24h. Ou H₂SO₄ 90 mn + eau froide 10-15 mn. Semis graines germées 48h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'306001',nom:'Cordyla pinnata',genre:'306',famille:'CESALPINIACEES',nbreGraines:1,traitement:"Ne pas utiliser graines décortiquées. Utiliser le fruit entier pour obtenir une germination correcte.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'324012',nom:'Cupressus sempervirens',genre:'324',famille:'CUPRESSACEES',nbreGraines:12,traitement:"Tremper eau froide 18-24h (graines fraîches). Ou H₂SO₄ 120 mn + eau froide 10-15 mn. Semis 48-72h voire 8-12 jours.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'336010',nom:'Dalbergia melanoxylon',genre:'336',famille:'PAPILIONACEES',nbreGraines:10,traitement:"Tremper eau froide 12-16h. Semis graines germées 72h voire 4-6 jours conseillé.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'340010',nom:'Daniella oliveri',genre:'340',famille:'CESALPINIACEES',nbreGraines:10,traitement:"Tremper eau froide 12-15h. Se reproduit également par boutures.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'992010',nom:'Delonix regia',genre:'992',famille:'CESALPINIACEES',nbreGraines:10,traitement:"Tremper eau bouillante 12-16h. Ou H₂SO₄ 3 mn + eau froide 3-5 mn. Semis 15-24h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'354002',nom:'Detarium microcarpum',genre:'354',famille:'CESALPINIACEES',nbreGraines:2,traitement:"Briser endocarpe au marteau; extraire l\'amande. Graines nues: aucun prétraitement. Trempage 30 mn eau suffit.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'354001',nom:'Detarium senegalensis',genre:'354',famille:'CESALPINIACEES',nbreGraines:1,traitement:"Briser endocarpe au marteau; extraire l\'amande. Graines nues: aucun prétraitement. Trempage 30 mn eau suffit.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'999005',nom:'Dialium guineense',genre:'999',famille:'PAPILIONACEES',nbreGraines:5,traitement:"Tremper eau bouillante 72-76h. Ou H₂SO₄ 180 mn + eau froide 15-20 mn. Semis 48-72h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'996001',nom:'Diospyros mespiliformis',genre:'996',famille:'EBENACEES',nbreGraines:1,traitement:"Tremper eau bouillante 24h voire 36h. Ou H₂SO₄ 30 mn + eau froide 10-15 mn. Semis 48-72h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'394001',nom:'Elaeis guineensis',genre:'394',famille:'PALMACEES',nbreGraines:1,traitement:"Briser endocarpe au marteau; extraire l\'amande. Graines nues: aucun prétraitement. Trempage 30 mn eau suffit.",typeSol:'Limoneux profond',temperature:'18-32Â°C',pluviometrie:'800-1200 mm'},
+    {codeespece:'950006',nom:'Entada africana',genre:'950',famille:'MIMOSACEES',nbreGraines:6,traitement:"Tremper eau bouillante 12-16h. Ou H₂SO₄ 30 mn + eau froide 10 mn. Semis 18-24h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'2001',nom:'Erythrina senegalensis',genre:'2',famille:'PAPILIONACEES',nbreGraines:1,traitement:"Tremper eau bouillante 18-24h. Ou H₂SO₄ 30 mn + eau froide 5-10 mn. Semis 24-36h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'412145',nom:'Eucalyptus camaldulensis',genre:'412',famille:'MYRTACEES',nbreGraines:145,traitement:"Aucun prétraitement nécessaire. Faculté germinative des graines très élevée.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'448005',nom:'Gmelina arborea',genre:'448',famille:'VERBENACEES',nbreGraines:5,traitement:"Tremper eau froide 24-48h ou scarification légère. Ou H₂SO₄ 10 mn + eau froide 15-20 mn. Semis 5-7 jours.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'993001',nom:'Hura crepitans',genre:'993',famille:'EUPHORBIACEES',nbreGraines:1,traitement:"Aucun traitement nécessaire. Amélioration possible par trempage eau froide 18-24h ou H₂SO₄ 14 mn.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'544025',nom:'Khaya senegalensis',genre:'544',famille:'MELIACEES',nbreGraines:25,traitement:"Tremper eau bouillante 18-24h. Ou H₂SO₄ 30 mn + eau froide 5-10 mn. Semis 24-36h.",typeSol:'Limoneux profond',temperature:'18-32Â°C',pluviometrie:'800-1200 mm'},
+    {codeespece:'568010',nom:'Leucaena leucocephala',genre:'568',famille:'MIMOSACEES',nbreGraines:10,traitement:"H₂SO₄ 15 mn + eau froide 10-15 mn. Semis graines germées 24h conseillé.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'995010',nom:'Lophira lanceolata',genre:'995',famille:'OCHNACEES',nbreGraines:10,traitement:"Tremper eau bouillante 24-36h ou H₂SO₄ 60 mn + eau froide 10 mn. Semis 48h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'604020',nom:'Melaleuca leucadendron',genre:'604',famille:'MYRTACEES',nbreGraines:20,traitement:"Aucun prétraitement nécessaire. Faculté germinative des graines très élevée.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'616010',nom:'Mitragyna inermis',genre:'616',famille:'RUBIACEES',nbreGraines:10,traitement:"Tremper eau froide 12-18h. Ou H₂SO₄ 15 mn + eau froide 5-10 mn. Semis 18-24h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'622005',nom:'Moringa oleifera',genre:'622',famille:'MORINGACEES',nbreGraines:5,traitement:"Aucun prétraitement nécessaire. Faculté germinative des graines très élevée.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'949005',nom:'Ostryderis chevalieri',genre:'949',famille:'PAPILIONACEES',nbreGraines:5,traitement:"Tremper eau bouillante 24-36h ou H₂SO₄ 60 mn + eau froide 10 mn.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'672005',nom:'Oxytenanthera abyssinica',genre:'672',famille:'POACEES',nbreGraines:5,traitement:"Tremper eau froide 24h. Ou H₂SO₄ 90 mn + eau froide 10-15 mn. Semis 48h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'680010',nom:'Parinari macrophylla',genre:'680',famille:'CHRYSOBALANACEES',nbreGraines:10,traitement:"Briser endocarpe au marteau; extraire l\'amande. Graines nues: aucun prétraitement.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'684010',nom:'Parkia biglobosa',genre:'684',famille:'MIMOSACEES',nbreGraines:10,traitement:"Tremper eau bouillante 18-24h. Ou H₂SO₄ 30 mn + eau froide 5-10 mn. Semis 24-36h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'688005',nom:'Parkinsonia aculeata',genre:'688',famille:'CESALPINIACEES',nbreGraines:5,traitement:"Tremper eau bouillante 18-24h. Ou H₂SO₄ 30 mn (fraîches) / 60 mn (âgées) + eau froide 15-20 mn.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'998005',nom:'Peltophorum ferruginae',genre:'998',famille:'CESALPINACEES',nbreGraines:5,traitement:"Tremper eau bouillante 72-76h. Ou H₂SO₄ 180 mn + eau froide 15-20 mn. Semis 48-72h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'708005',nom:'Piliostigma reticulatum',genre:'708',famille:'CESALPINIACEES',nbreGraines:5,traitement:"Tremper eau bouillante 18-24h. Ou H₂SO₄ 30 mn (fraîches) / 60 mn (âgées) + eau froide 15-20 mn.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'712015',nom:'Pinus canariensis',genre:'712',famille:'PINACEES',nbreGraines:15,traitement:"Aucun prétraitement nécessaire en général. Stratification froide possible.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'740005',nom:'Prosopis africana',genre:'740',famille:'MIMOSACEES',nbreGraines:5,traitement:"Tremper eau froide 24h. Semis graines germées 48-72h conseillé.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'740001',nom:'Prosopis chilensis',genre:'740',famille:'MIMOSACEES',nbreGraines:1,traitement:"Tremper eau froide 24h. Semis graines germées 48-72h conseillé.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'740010',nom:'Prosopis juliflora',genre:'740',famille:'MIMOSACEES',nbreGraines:10,traitement:"Tremper eau bouillante 12-18h. Ou H₂SO₄ 15 mn + eau froide 5-10 mn. Semis 18-24h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'744020',nom:'Pterocarpus erinaceus',genre:'744',famille:'FABACEES',nbreGraines:20,traitement:"Tremper eau bouillante 24h voire 36h. Ou H₂SO₄ 30 mn + eau froide 10-15 mn. Semis 48-72h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'792005',nom:'Sclerocarya birrea',genre:'792',famille:'ANACARDIACEES',nbreGraines:5,traitement:"Fracturer endocarpe au marteau. Tremper eau froide 24h. Semis graines germées 4-7 jours.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'791010',nom:'Senna siamea',genre:'791',famille:'CESALPINIACEES',nbreGraines:10,traitement:"H₂SO₄ 15 mn + eau froide 10-15 mn. Semis graines germées 24h conseillé.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'994005',nom:'Schinus molle',genre:'994',famille:'ANACARDIACEES',nbreGraines:5,traitement:"Aucun traitement nécessaire. Amélioration possible: trempage eau froide 18-24h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'820010',nom:'Sterculia setigera',genre:'820',famille:'STERCULIACEES',nbreGraines:10,traitement:"Tremper eau bouillante 18-24h. Ou H₂SO₄ 30 mn + eau froide 5-10 mn. Semis 24-48h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'852005',nom:'Tamarindus indica',genre:'852',famille:'CESALPINIACEES',nbreGraines:5,traitement:"Tremper eau bouillante 18-24h. Ou H₂SO₄ 30 mn + eau froide 5-10 mn. Semis 24-36h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'872005',nom:'Tectona grandis',genre:'872',famille:'VERBENACEES',nbreGraines:5,traitement:"Tremper eau froide 24h. Semis graines germées 48-72h conseillé.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'876039',nom:'Terminalia avicennoides',genre:'876',famille:'COMBRETACEES',nbreGraines:39,traitement:"Tremper eau froide 24-48h. Scarification légère possible. Ou H₂SO₄ 10 mn + eau froide 15-20 mn. Semis 5-7 jours.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'876002',nom:'Terminalia cattapa',genre:'876',famille:'COMBRETACEES',nbreGraines:2,traitement:"Briser endocarpe au marteau; extraire l\'amande. Trempage 30 mn eau suffit.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'876038',nom:'Terminalia laxiflora',genre:'876',famille:'COMBRETACEES',nbreGraines:38,traitement:"Tremper eau froide 24-48h. Scarification légère possible. Ou H₂SO₄ 10 mn + eau froide 15-20 mn.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'876001',nom:'Terminalia mantaly',genre:'876',famille:'COMBRETACEES',nbreGraines:1,traitement:"Tremper eau froide 24-48h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'952005',nom:'Thevetia neriifolia',genre:'952',famille:'APOCYNACEES',nbreGraines:5,traitement:"Briser endocarpe au marteau; extraire l\'amande. Trempage 30 mn eau suffit.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'997005',nom:'Trachylobium verrucosum',genre:'997',famille:'CESALPINIACEES',nbreGraines:5,traitement:"Tremper eau bouillante 72-76h. Ou H₂SO₄ 180 mn + eau froide 15-20 mn. Semis 48-72h.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+    {codeespece:'948008',nom:'Ziziphus mauritiana',genre:'948',famille:'RHAMNACEES',nbreGraines:8,traitement:"Fracturer endocarpe au marteau. Tremper eau froide 24h. Semis graines germées 4-7 jours.",typeSol:'Sableux',temperature:'25-42Â°C',pluviometrie:'200-400 mm'},
+    {codeespece:'208005',nom:'Carapa procera',genre:'208',famille:'MELIACEES',nbreGraines:5,traitement:"Graines fraîches: tremper eau froide 18-24h. Ou extraire l\'amande après décorticage du fruit.",typeSol:'Sablo-limoneux',temperature:'20-40Â°C',pluviometrie:'400-800 mm'},
+  ],
+
+  pays: [
+    { codePays: 'SEN', nom: 'Sénégal', region: 'Afrique de l\'Ouest' },
+    { codePays: 'MLI', nom: 'Mali', region: 'Afrique de l\'Ouest' },
+    { codePays: 'BFA', nom: 'Burkina Faso', region: 'Afrique de l\'Ouest' },
+    { codePays: 'NER', nom: 'Niger', region: 'Afrique de l\'Ouest' },
+    { codePays: 'MRT', nom: 'Mauritanie', region: 'Afrique de l\'Ouest' },
+    { codePays: 'GAM', nom: 'Gambie', region: 'Afrique de l\'Ouest' },
+    { codePays: 'AUS', nom: 'Australie', region: 'Océanie' },
+    { codePays: 'FRA', nom: 'France', region: 'Europe' },
+  ],
+
+  fournisseurs: [
+    { codeFournisseur: 'F01', nom: 'DRPF Thiès', pays: 'SEN', adresse: 'Route de Mbour, Thiès', telephone: '+221 33 951 00 11', fax: '+221 33 951 00 12' },
+    { codeFournisseur: 'F02', nom: 'DRPF Diourbel', pays: 'SEN', adresse: 'BP 45, Diourbel', telephone: '+221 33 971 10 20', fax: '' },
+    { codeFournisseur: 'F03', nom: 'DRPF Kaolack', pays: 'SEN', adresse: 'BP 12, Kaolack', telephone: '+221 33 941 05 15', fax: '+221 33 941 05 16' },
+    { codeFournisseur: 'F04', nom: 'DRPF Fatick', pays: 'SEN', adresse: 'Fatick', telephone: '+221 33 949 12 00', fax: '' },
+    { codeFournisseur: 'F05', nom: 'DRPF Saint-Louis', pays: 'SEN', adresse: 'BP 7, Saint-Louis', telephone: '+221 33 961 00 30', fax: '+221 33 961 00 31' },
+    { codeFournisseur: 'F06', nom: 'DRPF Matam', pays: 'SEN', adresse: 'Matam', telephone: '+221 33 966 00 15', fax: '' },
+    { codeFournisseur: 'F07', nom: 'DRPF Tambacounda', pays: 'SEN', adresse: 'BP 25, Tambacounda', telephone: '+221 33 981 10 25', fax: '+221 33 981 10 26' },
+    { codeFournisseur: 'F08', nom: 'DRPF Kolda', pays: 'SEN', adresse: 'Kolda', telephone: '+221 33 996 05 10', fax: '' },
+    { codeFournisseur: 'F09', nom: 'DRPF Ziguinchor', pays: 'SEN', adresse: 'BP 180, Ziguinchor', telephone: '+221 33 991 15 05', fax: '' },
+    { codeFournisseur: 'F10', nom: 'DRPF Louga', pays: 'SEN', adresse: 'Louga', telephone: '+221 33 967 00 20', fax: '' },
+    { codeFournisseur: 'F11', nom: 'CERAAS Bambey', pays: 'SEN', adresse: 'BP 3120, Bambey', telephone: '+221 33 973 61 00', fax: '+221 33 973 61 01' },
+    { codeFournisseur: 'F12', nom: 'ISRA Dakar-Hann', pays: 'SEN', adresse: 'BP 3120, Dakar-Hann', telephone: '+221 33 832 24 31', fax: '' },
+    { codeFournisseur: 'F13', nom: 'SEEDS International', pays: 'AUS', adresse: '15 Banksia St, Perth WA 6000', telephone: '+61 8 9000 1234', fax: '+61 8 9000 1235' },
+    { codeFournisseur: 'F14', nom: 'PROFORÊT Mali', pays: 'MLI', adresse: 'BP 1603, Bamako', telephone: '+223 20 22 45 67', fax: '' },
+    { codeFournisseur: 'F15', nom: 'Sylva Niger', pays: 'NER', adresse: 'BP 578, Niamey', telephone: '+227 20 35 12 00', fax: '' },
+  ],
+
+  provenances: [
+    { codeProv: 'PR01', designation: 'Forêt de Bandia', region: 'Thiès', pays: 'SEN' },
+    { codeProv: 'PR02', designation: 'Forêt de Mbour', region: 'Thiès', pays: 'SEN' },
+    { codeProv: 'PR03', designation: 'Réserve Ferlo Nord', region: 'Saint-Louis', pays: 'SEN' },
+    { codeProv: 'PR04', designation: 'Réserve Ferlo Sud', region: 'Louga', pays: 'SEN' },
+    { codeProv: 'PR05', designation: 'Casamance Haute', region: 'Ziguinchor', pays: 'SEN' },
+    { codeProv: 'PR06', designation: 'Delta Sénégal', region: 'Saint-Louis', pays: 'SEN' },
+    { codeProv: 'PR07', designation: 'Forêt Pata', region: 'Kaolack', pays: 'SEN' },
+    { codeProv: 'PR08', designation: 'Bassin arachidier', region: 'Diourbel', pays: 'SEN' },
+    { codeProv: 'PR09', designation: 'Forêt Sambandé', region: 'Fatick', pays: 'SEN' },
+    { codeProv: 'PR10', designation: 'Région Koulikoro', region: 'Koulikoro', pays: 'MLI' },
+    { codeProv: 'PR11', designation: 'Région Sikasso', region: 'Sikasso', pays: 'MLI' },
+    { codeProv: 'PR12', designation: 'Plateau Mossi', region: 'Centre', pays: 'BFA' },
+    { codeProv: 'PR13', designation: 'Maradi', region: 'Maradi', pays: 'NER' },
+    { codeProv: 'PR14', designation: 'Gaoual', region: 'Boké', pays: 'GAM' },
+  ],
+
+  lots: [
+    { codeLOT:'L001', codeEspece:'E001', codeFournisseur:'F03', codeProvenance:'PR08', codeLotFournisseur:'LF-KLK-001', dateRecolte:'2015-03-15', dateStockage:'2015-04-10', poidsInitAvant:120, poidsInitApres:110, poidsRestant:85, tauxHygro:8.5, melange:false, nbrSemenciers:250, lieuStockage:'Magasin Kaolack', essaiSig:'ES001', prixInitial:45000, note:'' },
+    { codeLOT:'L002', codeEspece:'E002', codeFournisseur:'F01', codeProvenance:'PR01', codeLotFournisseur:'LF-THI-002', dateRecolte:'2015-02-20', dateStockage:'2015-03-08', poidsInitAvant:95, poidsInitApres:88, poidsRestant:60, tauxHygro:9.2, melange:false, nbrSemenciers:180, lieuStockage:'Magasin Thiès', essaiSig:'ES002', prixInitial:38000, note:'' },
+    { codeLOT:'L003', codeEspece:'E006', codeFournisseur:'F13', codeProvenance:'', codeLotFournisseur:'LF-AUS-003', dateRecolte:'2014-11-10', dateStockage:'2015-01-20', poidsInitAvant:50, poidsInitApres:48, poidsRestant:35, tauxHygro:7.8, melange:false, nbrSemenciers:0, lieuStockage:'Magasin Dakar', essaiSig:'ES003', prixInitial:120000, note:'Import Australie' },
+    { codeLOT:'L004', codeEspece:'E008', codeFournisseur:'F05', codeProvenance:'PR03', codeLotFournisseur:'LF-STL-004', dateRecolte:'2015-04-05', dateStockage:'2015-05-12', poidsInitAvant:200, poidsInitApres:190, poidsRestant:140, tauxHygro:10.1, melange:false, nbrSemenciers:350, lieuStockage:'Magasin Saint-Louis', essaiSig:'ES004', prixInitial:55000, note:'' },
+    { codeLOT:'L005', codeEspece:'E010', codeFournisseur:'F09', codeProvenance:'PR05', codeLotFournisseur:'LF-ZIG-005', dateRecolte:'2015-01-15', dateStockage:'2015-02-25', poidsInitAvant:80, poidsInitApres:75, poidsRestant:55, tauxHygro:11.3, melange:false, nbrSemenciers:200, lieuStockage:'Magasin Ziguinchor', essaiSig:'ES005', prixInitial:32000, note:'' },
+    { codeLOT:'L006', codeEspece:'E011', codeFournisseur:'F07', codeProvenance:'PR07', codeLotFournisseur:'LF-TBD-006', dateRecolte:'2015-05-20', dateStockage:'2015-06-15', poidsInitAvant:300, poidsInitApres:275, poidsRestant:200, tauxHygro:8.0, melange:false, nbrSemenciers:420, lieuStockage:'Magasin Tambacounda', essaiSig:'', prixInitial:28000, note:'' },
+    { codeLOT:'L007', codeEspece:'E014', codeFournisseur:'F12', codeProvenance:'', codeLotFournisseur:'LF-DAK-007', dateRecolte:'2015-03-10', dateStockage:'2015-04-05', poidsInitAvant:60, poidsInitApres:58, poidsRestant:40, tauxHygro:9.5, melange:false, nbrSemenciers:0, lieuStockage:'Magasin ISRA', essaiSig:'ES007', prixInitial:65000, note:'ISRA Dakar-Hann' },
+    { codeLOT:'L008', codeEspece:'E001', codeFournisseur:'F10', codeProvenance:'PR04', codeLotFournisseur:'LF-LOU-008', dateRecolte:'2015-03-25', dateStockage:'2015-04-20', poidsInitAvant:150, poidsInitApres:140, poidsRestant:110, tauxHygro:7.5, melange:false, nbrSemenciers:300, lieuStockage:'Magasin Louga', essaiSig:'ES008', prixInitial:42000, note:'' },
+    { codeLOT:'L009', codeEspece:'E003', codeFournisseur:'F06', codeProvenance:'PR06', codeLotFournisseur:'LF-MAT-009', dateRecolte:'2015-02-10', dateStockage:'2015-03-15', poidsInitAvant:180, poidsInitApres:170, poidsRestant:120, tauxHygro:8.8, melange:false, nbrSemenciers:280, lieuStockage:'Magasin Matam', essaiSig:'', prixInitial:35000, note:'' },
+    { codeLOT:'L010', codeEspece:'E017', codeFournisseur:'F04', codeProvenance:'PR09', codeLotFournisseur:'LF-FAT-010', dateRecolte:'2015-04-18', dateStockage:'2015-05-20', poidsInitAvant:130, poidsInitApres:122, poidsRestant:90, tauxHygro:9.0, melange:false, nbrSemenciers:240, lieuStockage:'Magasin Fatick', essaiSig:'ES010', prixInitial:40000, note:'' },
+    { codeLOT:'L011', codeEspece:'E020', codeFournisseur:'F13', codeProvenance:'', codeLotFournisseur:'LF-AUS-011', dateRecolte:'2014-09-05', dateStockage:'2014-11-10', poidsInitAvant:40, poidsInitApres:38, poidsRestant:25, tauxHygro:7.2, melange:false, nbrSemenciers:0, lieuStockage:'Magasin Dakar', essaiSig:'ES011', prixInitial:180000, note:'Import Australie' },
+    { codeLOT:'L012', codeEspece:'E023', codeFournisseur:'F14', codeProvenance:'PR10', codeLotFournisseur:'LF-MLI-012', dateRecolte:'2015-02-05', dateStockage:'2015-03-10', poidsInitAvant:250, poidsInitApres:235, poidsRestant:180, tauxHygro:9.8, melange:false, nbrSemenciers:380, lieuStockage:'Magasin Dakar', essaiSig:'', prixInitial:30000, note:'Importé du Mali' },
+  ],
+
+  essais: [
+    { codeEssai:'ES001', codeLot:'L001', dateEssai:'2015-04-25', tauxGermination:82, significatif:true, note:'Bonne faculté germinative' },
+    { codeEssai:'ES002', codeLot:'L002', dateEssai:'2015-03-20', tauxGermination:74, significatif:true, note:'' },
+    { codeEssai:'ES003', codeLot:'L003', dateEssai:'2015-02-05', tauxGermination:91, significatif:true, note:'Graines fraîches, excellente germination' },
+    { codeEssai:'ES004', codeLot:'L004', dateEssai:'2015-05-25', tauxGermination:88, significatif:true, note:'' },
+    { codeEssai:'ES005', codeLot:'L005', dateEssai:'2015-03-10', tauxGermination:67, significatif:true, note:'Légèrement inférieur à la moyenne' },
+    { codeEssai:'ES007', codeLot:'L007', dateEssai:'2015-04-18', tauxGermination:92, significatif:true, note:'Excellente qualité ISRA' },
+    { codeEssai:'ES008', codeLot:'L008', dateEssai:'2015-05-08', tauxGermination:79, significatif:true, note:'' },
+    { codeEssai:'ES010', codeLot:'L010', dateEssai:'2015-06-02', tauxGermination:71, significatif:true, note:'' },
+    { codeEssai:'ES011', codeLot:'L011', dateEssai:'2014-11-25', tauxGermination:89, significatif:true, note:'Import Australie, qualité certifiée' },
+  ],
+
+  destinataires: [
+    { codeDest:'D01', nom:'DRPF Thiès — Reboisement', pays:'SEN', adresse:'Route de Mbour, Thiès', telephone:'+221 33 951 00 11' },
+    { codeDest:'D02', nom:'Commune de Bambey', pays:'SEN', adresse:'Bambey, Diourbel', telephone:'+221 33 973 10 05' },
+    { codeDest:'D03', nom:'ONG Verde Sahel', pays:'SEN', adresse:'Dakar, Plateau', telephone:'+221 33 889 00 45' },
+    { codeDest:'D04', nom:'DRPF Matam', pays:'SEN', adresse:'Matam', telephone:'+221 33 966 00 15' },
+    { codeDest:'D05', nom:'Projet PADERBA', pays:'BFA', adresse:'Ouagadougou', telephone:'+226 25 30 22 00' },
+    { codeDest:'D06', nom:'CNRST Bamako', pays:'MLI', adresse:'BP 3052, Bamako', telephone:'+223 20 22 34 12' },
+    { codeDest:'D07', nom:'CRZ Niamey', pays:'NER', adresse:'BP 429, Niamey', telephone:'+227 20 35 00 10' },
+  ],
+
+  expeditions: [
+    { codeBordereau:'BD001', codeLotExp:'L001', codeDestinataire:'D01', poidsExp:15, prixExp:8500, dateExp:'2015-06-15' },
+    { codeBordereau:'BD001', codeLotExp:'L002', codeDestinataire:'D01', poidsExp:10, prixExp:5500, dateExp:'2015-06-15' },
+    { codeBordereau:'BD002', codeLotExp:'L003', codeDestinataire:'D03', poidsExp:5, prixExp:18000, dateExp:'2015-07-02' },
+    { codeBordereau:'BD003', codeLotExp:'L004', codeDestinataire:'D04', poidsExp:30, prixExp:14000, dateExp:'2015-07-18' },
+    { codeBordereau:'BD004', codeLotExp:'L006', codeDestinataire:'D05', poidsExp:50, prixExp:20000, dateExp:'2015-08-05' },
+    { codeBordereau:'BD004', codeLotExp:'L012', codeDestinataire:'D05', poidsExp:40, prixExp:16000, dateExp:'2015-08-05' },
+    { codeBordereau:'BD005', codeLotExp:'L007', codeDestinataire:'D03', poidsExp:8, prixExp:24000, dateExp:'2015-08-20' },
+    { codeBordereau:'BD006', codeLotExp:'L008', codeDestinataire:'D02', poidsExp:20, prixExp:9500, dateExp:'2015-09-10' },
+    { codeBordereau:'BD007', codeLotExp:'L009', codeDestinataire:'D06', poidsExp:25, prixExp:11000, dateExp:'2015-09-25' },
+    { codeBordereau:'BD008', codeLotExp:'L011', codeDestinataire:'D03', poidsExp:4, prixExp:28000, dateExp:'2015-10-08' },
+  ],
+
+  reglements: [
+    { codeReglement:'R001', codeFournisseur:'F03', codeLot:'L001', montant:45000, dateReglement:'2015-04-30', mode:'Virement' },
+    { codeReglement:'R002', codeFournisseur:'F01', codeLot:'L002', montant:38000, dateReglement:'2015-03-28', mode:'Chèque' },
+    { codeReglement:'R003', codeFournisseur:'F13', codeLot:'L003', montant:120000, dateReglement:'2015-02-10', mode:'Virement international' },
+    { codeReglement:'R004', codeFournisseur:'F05', codeLot:'L004', montant:55000, dateReglement:'2015-06-05', mode:'Virement' },
+    { codeReglement:'R005', codeFournisseur:'F09', codeLot:'L005', montant:32000, dateReglement:'2015-03-20', mode:'Espèces' },
+    { codeReglement:'R006', codeFournisseur:'F13', codeLot:'L011', montant:180000, dateReglement:'2014-12-10', mode:'Virement international' },
+  ],
+};
+
+// =====================================================
+// STATE
+// =====================================================
+const state = {
+  currentPage: 'dashboard',
+  sortKey: {},
+  sortDir: {},
+  pageNum: {},
+  rowsPerPage: 10,
+  searchTerm: '',
+};
+
+// =====================================================
+// UTILS
+// =====================================================
+function getGenreNom(id) { return (db.genres.find(g=>g.id===id)||{}).nom || id; }
+function getEspeceNom(c) { return (db.especes.find(e=>e.codeespece===c)||{}).nom || c; }
+function getFournisseurNom(c) { return (db.fournisseurs.find(f=>f.codeFournisseur===c)||{}).nom || c; }
+function getProvenanceNom(c) { return (db.provenances.find(p=>p.codeProv===c)||{}).designation || c; }
+function getDestinatireNom(c) { return (db.destinataires.find(d=>d.codeDest===c)||{}).nom || c; }
+function getPaysNom(c) { return (db.pays.find(p=>p.codePays===c)||{}).nom || c; }
+
+function calculerChiffreAffaires() {
+  return db.expeditions.reduce((total, e) => total + (e.prixExp || 0), 0);
+}
+
+// Délégation vers Utils (évite duplication de code)
+function fmtNum(n) { return (window.Utils||{fmtNum:v=>v}).fmtNum(n); }
+function fmtDate(d) { return (window.Utils||{fmtDate:v=>v}).fmtDate(d); }
+function badgeGerm(taux) { return (window.Utils||{badgeGerm:()=>''}).badgeGerm(taux); }
+
+function getEssaiForLot(codeLot) {
+  const e = db.essais.find(x=>x.codeLot===codeLot);
+  return e ? e.tauxGermination : null;
+}
+
+function filter(arr, extractFieldsFn) {
+  if(!state.searchTerm) return arr;
+  const q = state.searchTerm.trim().toLowerCase();
+  const terms = q.split(/\s+/).filter(t=>t);
+  if(terms.length === 0) return arr;
+  
+  return arr.filter(row => {
+    const values = extractFieldsFn(row);
+    const searchableText = values.filter(v => v !== null && v !== undefined).join(' ').toLowerCase();
+    return terms.every(t => searchableText.includes(t));
+  });
+}
+
+function paginate(arr, key) {
+  const p = state.pageNum[key] || 1;
+  const start = (p-1)*state.rowsPerPage;
+  return { rows: arr.slice(start, start+state.rowsPerPage), total: arr.length, page: p };
+}
+
+function renderPagination(containerId, total, page, key) {
+  const pages = Math.ceil(total/state.rowsPerPage);
+  const el = document.getElementById(containerId);
+  if(!el) return;
+  if(pages<=1) { el.innerHTML=''; return; }
+  let btns = '';
+  for(let i=1; i<=pages; i++) {
+    btns += `<div class="page-btn ${i===page?'active':''}" onclick="goPage('${key}',${i})">${i}</div>`;
+  }
+  el.innerHTML = `<span>Affichage ${(page-1)*state.rowsPerPage+1}–${Math.min(page*state.rowsPerPage,total)} sur ${total}</span>
+    <div class="pagination-controls">${btns}</div>`;
+}
+
+function goPage(key, p) { state.pageNum[key]=p; renderAll(); }
+
+function sortTable(key, field) {
+  if(state.sortKey[key]===field) state.sortDir[key] = state.sortDir[key]==='asc'?'desc':'asc';
+  else { state.sortKey[key]=field; state.sortDir[key]='asc'; }
+  renderAll();
+}
+
+function sortArr(arr, key) {
+  const f = state.sortKey[key];
+  if(!f) return arr;
+  if(window.Utils) {
+    return Utils.sortArr(arr, f, state.sortDir[key]);
+  }
+  const d = state.sortDir[key]==='asc' ? 1 : -1;
+  return [...arr].sort((a,b)=>{
+    const av=String(a[f]||''), bv=String(b[f]||'');
+    return av.localeCompare(bv, 'fr', {numeric:true})*d;
+  });
+}
+
+// =====================================================
+// RENDER FUNCTIONS
+// =====================================================
+function renderEspeces() {
+  const filterGenre = document.getElementById('filter-genre-espece')?.value;
+  const filterFamille = document.getElementById('filter-famille-espece')?.value;
+  
+  let arr = filter(db.especes, e => [e.nom, e.codeespece, e.zone, getGenreNom(e.genre), e.famille, e.traitement]);
+  if(filterGenre) arr = arr.filter(e=>e.genre===filterGenre);
+  if(filterFamille) arr = arr.filter(e=>e.famille===filterFamille);
+  
+  arr = sortArr(arr,'especes');
+  const {rows, total, page} = paginate(arr,'especes');
+  const tbody = document.getElementById('tbody-especes');
+  if(!tbody) return;
+  
+  const essaiCache = {};
+  db.lots.forEach(l => {
+    const essai = db.essais.find(x => x.codeLot === l.codeLOT);
+    if(essai && essaiCache[l.codeEspece] === undefined) {
+      essaiCache[l.codeEspece] = essai.tauxGermination;
+    }
+  });
+
+  tbody.innerHTML = rows.map(e => {
+    const taux = essaiCache[e.codeespece];
+    return `<tr>
+      <td class="mono">${e.codeespece}</td>
+      <td class="primary"><em>${e.nom}</em></td>
+      <td>${getGenreNom(e.genre)}</td>
+      <td class="muted">${e.famille}</td>
+      <td class="mono">${e.semisMin}–${e.semisMax}°C</td>
+      <td>${badgeGerm(taux !== undefined ? taux : Math.round((e.germMin+e.germMax)/2))}</td>
+      <td><span class="badge badge-blue" title="${e.traitement}" style="cursor:help">ℹ Voir</span></td>
+      <td><div style="font-size:11px;line-height:1.4">🌱 ${e.typeSol||'—'}<br>🌡️ ${e.temperature||'—'}<br>🌧️ ${e.pluviometrie||'—'}</div></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="editEspece('${e.codeespece}')">✏</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDelete('especes','codeespece','${e.codeespece}')">🗑</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">🌿</div><p>Aucune espèce trouvée</p></div></td></tr>';
+  renderPagination('pag-especes', total, page, 'especes');
+}
+
+function renderGenres() {
+  let arr = filter(db.genres, g => [g.nom, g.famille, g.id]);
+  arr = sortArr(arr,'genres');
+  const {rows, total, page} = paginate(arr,'genres');
+  const tbody = document.getElementById('tbody-genres');
+  if(!tbody) return;
+  
+  const countEsp = {};
+  db.especes.forEach(e => { countEsp[e.genre] = (countEsp[e.genre]||0) + 1; });
+
+  tbody.innerHTML = rows.map(g => {
+    const nbEsp = countEsp[g.id] || 0;
+    return `<tr>
+      <td class="mono">${g.id}</td>
+      <td class="primary">${g.nom}</td>
+      <td class="muted">${g.famille}</td>
+      <td><span class="badge badge-green">${nbEsp} espèce${nbEsp>1?'s':''}</span></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="editGenre('${g.id}')">✏</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDelete('genres','id','${g.id}')">🗑</button></td>
+    </tr>`;
+  }).join('');
+  renderPagination('pag-genres', total, page, 'genres');
+}
+
+function renderLots() {
+  const fEsp = document.getElementById('filter-espece-lots')?.value;
+  const fFou = document.getElementById('filter-fourn-lots')?.value;
+  
+  let arr = filter(db.lots, l => [l.codeLOT, getEspeceNom(l.codeEspece), getFournisseurNom(l.codeFournisseur), getProvenanceNom(l.codeProvenance), l.lieuStockage, l.note, fmtDate(l.dateRecolte)]);
+  if(fEsp) arr = arr.filter(l=>l.codeEspece===fEsp);
+  if(fFou) arr = arr.filter(l=>l.codeFournisseur===fFou);
+  
+  arr = sortArr(arr,'lots');
+  const {rows, total, page} = paginate(arr,'lots');
+  const tbody = document.getElementById('tbody-lots');
+  if(!tbody) return;
+  
+  const essaiCache = {};
+  db.essais.forEach(e => { essaiCache[e.codeLot] = e.tauxGermination; });
+
+  tbody.innerHTML = rows.map(l => {
+    const restPct = l.poidsInitApres>0 ? Math.round(l.poidsRestant/l.poidsInitApres*100) : 0;
+    const taux = essaiCache[l.codeLOT];
+    return `<tr>
+      <td class="mono">${l.codeLOT}</td>
+      <td class="primary"><em>${getEspeceNom(l.codeEspece)}</em></td>
+      <td>${getFournisseurNom(l.codeFournisseur)}</td>
+      <td class="muted">${getProvenanceNom(l.codeProvenance)||'—'}</td>
+      <td class="muted">${fmtDate(l.dateRecolte)}</td>
+      <td class="mono">${fmtNum(l.poidsInitApres)}</td>
+      <td>
+        <span class="mono">${fmtNum(l.poidsRestant)}</span>
+        <div class="progress-bar" style="width:80px"><div class="progress-fill" style="width:${restPct}%"></div></div>
+      </td>
+      <td class="mono">${l.tauxHygro}%</td>
+      <td>${l.melange ? '<span class="badge badge-orange">Mélange</span>' : '<span class="badge badge-green">Pur</span>'}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="editLot('${l.codeLOT}')">✏</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDelete('lots','codeLOT','${l.codeLOT}')">🗑</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="10"><div class="empty-state"><div class="empty-icon">📦</div><p>Aucun lot trouvé</p></div></td></tr>';
+  renderPagination('pag-lots', total, page, 'lots');
+}
+
+function renderEssais() {
+  const fLot = document.getElementById('filter-lot-essais')?.value;
+  let arr = filter(db.essais, e => [e.codeEssai, e.codeLot, e.note, fmtDate(e.dateEssai)]);
+  if(fLot) arr = arr.filter(e=>e.codeLot===fLot);
+  arr = sortArr(arr,'essais');
+  const {rows, total, page} = paginate(arr,'essais');
+  const tbody = document.getElementById('tbody-essais');
+  if(!tbody) return;
+  tbody.innerHTML = rows.map(e => `<tr>
+    <td class="mono">${e.codeEssai}</td>
+    <td class="primary">${e.codeLot}</td>
+    <td class="muted">${fmtDate(e.dateEssai)}</td>
+    <td>${badgeGerm(e.tauxGermination)}</td>
+    <td>${e.significatif ? '<span class="badge badge-green">✓ Oui</span>' : '<span class="badge badge-orange">Non</span>'}</td>
+    <td class="muted">${e.note||'—'}</td>
+    <td><button class="btn btn-ghost btn-sm" onclick="editEssai('${e.codeEssai}')">✏</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmDelete('essais','codeEssai','${e.codeEssai}')">🗑</button></td>
+  </tr>`).join('');
+  renderPagination('pag-essais', total, page, 'essais');
+}
+
+function renderFournisseurs() {
+  const fPays = document.getElementById('filter-pays-fourn')?.value;
+  let arr = filter(db.fournisseurs, f => [f.nom, f.adresse, f.telephone, f.codeFournisseur, getPaysNom(f.pays)]);
+  if(fPays) arr = arr.filter(f=>f.pays===fPays);
+  arr = sortArr(arr,'fournisseurs');
+  const {rows, total, page} = paginate(arr,'fournisseurs');
+  const tbody = document.getElementById('tbody-fournisseurs');
+  if(!tbody) return;
+  
+  const countLots = {};
+  db.lots.forEach(l => { countLots[l.codeFournisseur] = (countLots[l.codeFournisseur]||0) + 1; });
+
+  tbody.innerHTML = rows.map(f => {
+    const nbLots = countLots[f.codeFournisseur] || 0;
+    return `<tr>
+      <td class="mono">${f.codeFournisseur}</td>
+      <td class="primary">${f.nom}</td>
+      <td><span class="badge badge-blue">${getPaysNom(f.pays)}</span></td>
+      <td class="muted" style="max-width:180px;overflow:hidden;text-overflow:ellipsis">${f.adresse||'—'}</td>
+      <td class="mono">${f.telephone||'—'}</td>
+      <td class="mono">${f.fax||'—'}</td>
+      <td><span class="badge badge-green">${nbLots} lot${nbLots>1?'s':''}</span></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="editFournisseur('${f.codeFournisseur}')">✏</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDelete('fournisseurs','codeFournisseur','${f.codeFournisseur}')">🗑</button></td>
+    </tr>`;
+  }).join('');
+  renderPagination('pag-fournisseurs', total, page, 'fournisseurs');
+}
+
+function renderProvenances() {
+  let arr = filter(db.provenances, p => [p.designation, p.region, p.codeProv, getPaysNom(p.pays)]);
+  arr = sortArr(arr,'provenances');
+  const {rows, total, page} = paginate(arr,'provenances');
+  const tbody = document.getElementById('tbody-provenances');
+  if(!tbody) return;
+  tbody.innerHTML = rows.map(p => `<tr>
+    <td class="mono">${p.codeProv}</td>
+    <td class="primary">${p.designation}</td>
+    <td class="muted">${p.region||'—'}</td>
+    <td><span class="badge badge-blue">${getPaysNom(p.pays)}</span></td>
+    <td><button class="btn btn-ghost btn-sm" onclick="editProvenance('${p.codeProv}')">✏</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmDelete('provenances','codeProv','${p.codeProv}')">🗑</button></td>
+  </tr>`).join('');
+  renderPagination('pag-provenances', total, page, 'provenances');
+}
+
+function renderExpeditions() {
+  let arr = filter(db.expeditions, e => [e.codeBordereau, e.codeLotExp, getDestinatireNom(e.codeDestinataire), getEspeceNom((db.lots.find(l=>l.codeLOT===e.codeLotExp)||{}).codeEspece)]);
+  arr = sortArr(arr,'expeditions');
+  const {rows, total, page} = paginate(arr,'expeditions');
+  const tbody = document.getElementById('tbody-expeditions');
+  if(!tbody) return;
+  tbody.innerHTML = rows.map(e => `<tr>
+    <td class="mono">${e.codeBordereau}</td>
+    <td class="primary"><em>${getEspeceNom((db.lots.find(l=>l.codeLOT===e.codeLotExp)||{}).codeEspece)}</em> <span class="muted">${e.codeLotExp}</span></td>
+    <td>${getDestinatireNom(e.codeDestinataire)}</td>
+    <td class="mono">${fmtNum(e.poidsExp)} kg</td>
+    <td class="mono">${fmtNum(e.prixExp)} FCFA</td>
+    <td class="muted">${fmtDate(e.dateExp)}</td>
+    <td><button class="btn btn-ghost btn-sm" onclick="editExpedition('${e.codeBordereau}','${e.codeLotExp}')">✏</button></td>
+  </tr>`).join('');
+  renderPagination('pag-expeditions', total, page, 'expeditions');
+}
+
+function renderDestinataires() {
+  let arr = filter(db.destinataires, d => [d.nom, d.adresse, d.telephone, d.codeDest, getPaysNom(d.pays)]);
+  arr = sortArr(arr,'destinataires');
+  const {rows, total, page} = paginate(arr,'destinataires');
+  const tbody = document.getElementById('tbody-destinataires');
+  if(!tbody) return;
+  tbody.innerHTML = rows.map(d => `<tr>
+    <td class="mono">${d.codeDest}</td>
+    <td class="primary">${d.nom}</td>
+    <td><span class="badge badge-blue">${getPaysNom(d.pays)}</span></td>
+    <td class="muted">${d.adresse||'—'}</td>
+    <td class="mono">${d.telephone||'—'}</td>
+    <td><button class="btn btn-ghost btn-sm" onclick="editDestinataire('${d.codeDest}')">✏</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmDelete('destinataires','codeDest','${d.codeDest}')">🗑</button></td>
+  </tr>`).join('');
+  renderPagination('pag-destinataires', total, page, 'destinataires');
+}
+
+function renderReglements() {
+  let arr = filter(db.reglements, r => [r.codeReglement, r.mode, r.codeLot, getFournisseurNom(r.codeFournisseur)]);
+  arr = sortArr(arr,'reglements');
+  const {rows, total, page} = paginate(arr,'reglements');
+  const tbody = document.getElementById('tbody-reglements');
+  if(!tbody) return;
+  tbody.innerHTML = rows.map(r => `<tr>
+    <td class="mono">${r.codeReglement}</td>
+    <td>${getFournisseurNom(r.codeFournisseur)}</td>
+    <td class="mono">${r.codeLot}</td>
+    <td class="mono" style="color:var(--gold2)">${fmtNum(r.montant)} FCFA</td>
+    <td class="muted">${fmtDate(r.dateReglement)}</td>
+    <td><span class="badge badge-gold">${r.mode}</span></td>
+    <td><button class="btn btn-ghost btn-sm" onclick="editReglement('${r.codeReglement}')">✏</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmDelete('reglements','codeReglement','${r.codeReglement}')">🗑</button></td>
+  </tr>`).join('');
+  renderPagination('pag-reglements', total, page, 'reglements');
+}
+
+function renderPays() {
+  let arr = filter(db.pays, p => [p.nom, p.region, p.codePays]);
+  arr = sortArr(arr,'pays');
+  const {rows, total, page} = paginate(arr,'pays');
+  const tbody = document.getElementById('tbody-pays');
+  if(!tbody) return;
+  
+  const countFourn = {};
+  db.fournisseurs.forEach(f => { countFourn[f.pays] = (countFourn[f.pays]||0) + 1; });
+
+  tbody.innerHTML = rows.map(p => {
+    const nbF = countFourn[p.codePays] || 0;
+    return `<tr>
+      <td class="mono">${p.codePays}</td>
+      <td class="primary">${p.nom}</td>
+      <td class="muted">${p.region}</td>
+      <td><span class="badge badge-green">${nbF}</span></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="editPays('${p.codePays}')">✏</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDelete('pays','codePays','${p.codePays}')">🗑</button></td>
+    </tr>`;
+  }).join('');
+  renderPagination('pag-pays', total, page, 'pays');
+}
+
+function renderDashboard() {
+  // Stats
+  document.getElementById('dash-especes').textContent = db.especes.length; // 81 réelles
+  document.getElementById('dash-genres').textContent = db.genres.length;
+  document.getElementById('dash-lots').textContent = db.lots.length;
+  document.getElementById('dash-fournisseurs').textContent = db.fournisseurs.length;
+  document.getElementById('dash-expeditions').textContent = db.expeditions.length;
+  const nbBord = [...new Set(db.expeditions.map(e=>e.codeBordereau))].length;
+  const caTotal = calculerChiffreAffaires();
+  document.getElementById('dash-bordereaux').parentNode.innerHTML = `Bordereaux : <span id="dash-bordereaux">${nbBord}</span><br>CA : <span style="color:var(--text)">${fmtNum(caTotal)} FCFA</span>`;
+  document.getElementById('dash-pays').textContent = [...new Set(db.fournisseurs.map(f=>f.pays))].length;
+  const totalPoids = db.lots.reduce((s,l)=>s+l.poidsRestant,0);
+  document.getElementById('dash-poids').textContent = fmtNum(totalPoids);
+
+  // Germination list
+  const gl = document.getElementById('germination-list');
+  const esp = db.especes.slice(0,7);
+  gl.innerHTML = esp.map(e => {
+    const lot = db.lots.find(l=>l.codeEspece===e.codeespece);
+    const essai = lot ? db.essais.find(x=>x.codeLot===lot.codeLOT) : null;
+    const taux = essai ? essai.tauxGermination : Math.round((e.germMin+e.germMax)/2);
+    const col = taux>=85?'var(--accent)':taux>=70?'var(--info)':'var(--warning)';
+    return `<div class="activity-item">
+      <div class="activity-dot" style="background:${col}"></div>
+      <div class="activity-name"><em>${e.nom}</em></div>
+      <div style="font-size:12px;font-family:'DM Mono',monospace;color:${col}">${taux}%</div>
+    </div>`;
+  }).join('');
+
+  // Lots récents
+  const ll = document.getElementById('lots-recents-list');
+  ll.innerHTML = db.lots.slice(0,6).map(l => `<div class="activity-item">
+    <div class="activity-dot dot-gold"></div>
+    <div class="activity-name">${l.codeLOT} — <em>${getEspeceNom(l.codeEspece)}</em></div>
+    <div class="activity-meta">${fmtNum(l.poidsRestant)} kg</div>
+  </div>`).join('');
+}
+
+function renderAll() {
+  renderDashboard();
+  renderEspeces();
+  renderGenres();
+  renderLots();
+  renderEssais();
+  renderFournisseurs();
+  renderProvenances();
+  renderExpeditions();
+  renderDestinataires();
+  renderReglements();
+  renderPays();
+  updateCounts();
+}
+
+function updateCounts() {
+  document.getElementById('cnt-especes').textContent = db.especes.length;
+  document.getElementById('cnt-genres').textContent = db.genres.length;
+  document.getElementById('cnt-lots').textContent = db.lots.length;
+  document.getElementById('cnt-essais').textContent = db.essais.length;
+  document.getElementById('cnt-fournisseurs').textContent = db.fournisseurs.length;
+  document.getElementById('cnt-provenances').textContent = db.provenances.length;
+  document.getElementById('cnt-expeditions').textContent = db.expeditions.length;
+  document.getElementById('cnt-destinataires').textContent = db.destinataires.length;
+  document.getElementById('cnt-reglements').textContent = db.reglements.length;
+  document.getElementById('cnt-pays').textContent = db.pays.length;
+}
+
+// =====================================================
+// NAVIGATION
+// =====================================================
+const pageTitles = {
+  dashboard:'Tableau de bord', saisie:'Saisie manuelle des données', import:'Importer des données CSV', especes:'Espèces', genres:'Genres',
+  lots:'Lots', essais:'Essais de Germination', fournisseurs:'Fournisseurs',
+  provenances:'Provenances', expeditions:'Expéditions', destinataires:'Destinataires',
+  reglements:'Règlements', pays:'Pays & Régions'
+};
+
+function showPage(name) {
+  state.currentPage = name;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    if(n.onclick && n.getAttribute('onclick')?.includes(`'${name}'`)) n.classList.add('active');
+  });
+  document.getElementById('page-title').textContent = pageTitles[name]||name;
+}
+
+// =====================================================
+// SEARCH
+// =====================================================
+let searchTimeout = null;
+function onSearch() {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => {
+    state.searchTerm = document.getElementById('global-search').value;
+    Object.keys(state.pageNum).forEach(k=>state.pageNum[k]=1);
+    renderAll();
+  }, 250);
+}
+
+// =====================================================
+// MODALS — ADD/EDIT
+// =====================================================
+function openAddModal() {
+  const p = state.currentPage;
+  if(p==='especes') openEspeceModal(null);
+  else if(p==='genres') openGenreModal(null);
+  else if(p==='lots') openLotModal(null);
+  else if(p==='essais') openEssaiModal(null);
+  else if(p==='fournisseurs') openFournisseurModal(null);
+  else if(p==='provenances') openProvenanceModal(null);
+  else if(p==='expeditions') openExpeditionModal(null);
+  else if(p==='destinataires') openDestinataireModal(null);
+  else if(p==='reglements') openReglementModal(null);
+  else if(p==='pays') openPaysModal(null);
+  else toast('Cette section ne supporte pas encore l\'ajout direct.', 'error');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if(e.target===this) closeModal();
+});
+
+function renderModal(title, bodyHTML, saveFunc) {
+  document.getElementById('modal-content').innerHTML = `
+    <div class="modal-head">
+      <h3>${title}</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">${bodyHTML}</div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-primary" onclick="${saveFunc}()">💾 Enregistrer</button>
+    </div>`;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+// === ESPECE ===
+function editEspece(code) { openEspeceModal(db.especes.find(e=>e.codeespece===code)); }
+function openEspeceModal(esp) {
+  const genres = db.genres.map(g=>`<option value="${g.id}" ${esp&&esp.genre===g.id?'selected':''}>${g.nom}</option>`).join('');
+  renderModal(esp?`Modifier l'espèce`:'Nouvelle espèce', `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Code espèce <span class="required">*</span></label>
+        <input class="form-input" id="f-code" value="${esp?esp.codeespece:''}" placeholder="E025" ${esp?'readonly':''}>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nom scientifique <span class="required">*</span></label>
+        <input class="form-input" id="f-nom" value="${esp?esp.nom:''}" placeholder="Acacia senegal">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Genre</label>
+        <select class="form-select" id="f-genre">${genres}</select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Famille</label>
+        <input class="form-input" id="f-famille" value="${esp?esp.famille:''}" placeholder="Fabaceae">
+      </div>
+    </div>
+    <div class="form-row triple">
+      <div class="form-group">
+        <label class="form-label">Temp. semis min (°C)</label>
+        <input class="form-input" id="f-smin" type="number" value="${esp?esp.semisMin:20}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Temp. semis max (°C)</label>
+        <input class="form-input" id="f-smax" type="number" value="${esp?esp.semisMax:40}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Zone écologique</label>
+        <input class="form-input" id="f-zone" value="${esp?esp.zone:''}" placeholder="Sahel">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Germination min (%)</label>
+        <input class="form-input" id="f-gmin" type="number" value="${esp?esp.germMin:60}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Germination max (%)</label>
+        <input class="form-input" id="f-gmax" type="number" value="${esp?esp.germMax:90}">
+      </div>
+    </div>
+    <div class="form-row single">
+      <div class="form-group">
+        <label class="form-label">Traitement pré-germinatif</label>
+        <textarea class="form-textarea" id="f-trait">${esp?esp.traitement:''}</textarea>
+      </div>
+    </div>
+    <div class="form-row triple">
+      <div class="form-group">
+        <label class="form-label">Type de sol</label>
+        <input class="form-input" id="f-sol" value="${esp&&esp.typeSol?esp.typeSol:''}" placeholder="Sableux">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Température</label>
+        <input class="form-input" id="f-temp" value="${esp&&esp.temperature?esp.temperature:''}" placeholder="20-35°C">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Pluviométrie</label>
+        <input class="form-input" id="f-pluie" value="${esp&&esp.pluviometrie?esp.pluviometrie:''}" placeholder="400-800 mm">
+      </div>
+    </div>
+  `, 'saveEspece');
+  window._editEspece = esp;
+}
+
+function saveEspece() {
+  const code = document.getElementById('f-code').value.trim();
+  const nom = document.getElementById('f-nom').value.trim();
+  if(!code||!nom) { toast('Code et nom obligatoires', 'error'); return; }
+  const obj = {
+    codeespece: code, nom, genre: document.getElementById('f-genre').value,
+    famille: document.getElementById('f-famille').value,
+    semisMin: +document.getElementById('f-smin').value,
+    semisMax: +document.getElementById('f-smax').value,
+    germMin: +document.getElementById('f-gmin').value,
+    germMax: +document.getElementById('f-gmax').value,
+    zone: document.getElementById('f-zone').value,
+    traitement: document.getElementById('f-trait').value,
+    typeSol: document.getElementById('f-sol').value,
+    temperature: document.getElementById('f-temp').value,
+    pluviometrie: document.getElementById('f-pluie').value,
+  };
+  if(window.Security) {
+    const errs = Security.validate('espece', obj);
+    if(errs.length) { toast(errs[0], 'error'); return; }
+  }
+  if(window._editEspece) {
+    const i = db.especes.findIndex(e=>e.codeespece===code);
+    db.especes[i] = obj;
+    toast('Espèce mise à jour ✓', 'success');
+  } else {
+    if(db.especes.find(e=>e.codeespece===code)) { toast('Code déjà utilisé', 'error'); return; }
+    db.especes.push(obj);
+    toast('Espèce ajoutée ✓', 'success');
+  }
+  if(window.Utils) Utils.saveDB(db);
+  closeModal(); renderAll();
+}
+
+// === GENRE ===
+function editGenre(id) { openGenreModal(db.genres.find(g=>g.id===id)); }
+function openGenreModal(g) {
+  renderModal(g?'Modifier le genre':'Nouveau genre', `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Code <span class="required">*</span></label>
+        <input class="form-input" id="f-id" value="${g?g.id:''}" placeholder="G09" ${g?'readonly':''}>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nom du Genre <span class="required">*</span></label>
+        <input class="form-input" id="f-nom" value="${g?g.nom:''}" placeholder="Acacia">
+      </div>
+    </div>
+    <div class="form-row single">
+      <div class="form-group">
+        <label class="form-label">Famille botanique</label>
+        <input class="form-input" id="f-famille" value="${g?g.famille:''}" placeholder="Fabaceae">
+      </div>
+    </div>
+  `, 'saveGenre');
+  window._editGenre = g;
+}
+
+function saveGenre() {
+  const id = document.getElementById('f-id').value.trim();
+  const nom = document.getElementById('f-nom').value.trim();
+  if(!id||!nom) { toast('Code et nom obligatoires', 'error'); return; }
+  const obj = { id, nom, famille: document.getElementById('f-famille').value };
+  if(window._editGenre) {
+    const i = db.genres.findIndex(g=>g.id===id);
+    db.genres[i] = obj;
+    toast('Genre mis à jour ✓', 'success');
+  } else {
+    db.genres.push(obj);
+    toast('Genre ajouté ✓', 'success');
+  }
+  closeModal(); renderAll();
+}
+
+// === LOT ===
+function editLot(code) { openLotModal(db.lots.find(l=>l.codeLOT===code)); }
+function openLotModal(l) {
+  const espOpts = db.especes.map(e=>`<option value="${e.codeespece}" ${l&&l.codeEspece===e.codeespece?'selected':''}>${e.nom}</option>`).join('');
+  const fouOpts = db.fournisseurs.map(f=>`<option value="${f.codeFournisseur}" ${l&&l.codeFournisseur===f.codeFournisseur?'selected':''}>${f.nom}</option>`).join('');
+  const provOpts = `<option value="">—</option>`+db.provenances.map(p=>`<option value="${p.codeProv}" ${l&&l.codeProvenance===p.codeProv?'selected':''}>${p.designation}</option>`).join('');
+  renderModal(l?'Modifier le lot':'Nouveau lot', `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Code Lot <span class="required">*</span></label>
+        <input class="form-input" id="f-code" value="${l?l.codeLOT:''}" placeholder="L013" ${l?'readonly':''}>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Code Lot Fournisseur</label>
+        <input class="form-input" id="f-codef" value="${l?l.codeLotFournisseur:''}" placeholder="LF-XXX-001">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Espèce <span class="required">*</span></label>
+        <select class="form-select" id="f-espece">${espOpts}</select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fournisseur</label>
+        <select class="form-select" id="f-fourn">${fouOpts}</select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Provenance</label>
+        <select class="form-select" id="f-prov">${provOpts}</select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Lieu de stockage</label>
+        <input class="form-input" id="f-lieu" value="${l?l.lieuStockage:''}" placeholder="Magasin Dakar">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Date récolte</label>
+        <input class="form-input" type="date" id="f-drec" value="${l?l.dateRecolte:''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Date stockage</label>
+        <input class="form-input" type="date" id="f-dstk" value="${l?l.dateStockage:''}">
+      </div>
+    </div>
+    <div class="form-row triple">
+      <div class="form-group">
+        <label class="form-label">Poids init. avant tri (kg)</label>
+        <input class="form-input" type="number" id="f-pav" value="${l?l.poidsInitAvant:''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Poids init. après tri (kg)</label>
+        <input class="form-input" type="number" id="f-pap" value="${l?l.poidsInitApres:''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Poids restant (kg)</label>
+        <input class="form-input" type="number" id="f-pres" value="${l?l.poidsRestant:''}">
+      </div>
+    </div>
+    <div class="form-row triple">
+      <div class="form-group">
+        <label class="form-label">Taux hygro. (%)</label>
+        <input class="form-input" type="number" step="0.1" id="f-hygro" value="${l?l.tauxHygro:''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nb semenciers</label>
+        <input class="form-input" type="number" id="f-nsem" value="${l?l.nbrSemenciers:0}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Prix initial (FCFA)</label>
+        <input class="form-input" type="number" id="f-prix" value="${l?l.prixInitial:''}">
+      </div>
+    </div>
+    <div class="form-row single">
+      <div class="form-group">
+        <label class="form-label">Note</label>
+        <textarea class="form-textarea" id="f-note">${l?l.note:''}</textarea>
+      </div>
+    </div>
+  `, 'saveLot');
+  window._editLot = l;
+}
+
+function saveLot() {
+  const code = document.getElementById('f-code').value.trim();
+  if(!code) { toast('Code lot obligatoire', 'error'); return; }
+  const obj = {
+    codeLOT:code, codeEspece:document.getElementById('f-espece').value,
+    codeFournisseur:document.getElementById('f-fourn').value,
+    codeProvenance:document.getElementById('f-prov').value,
+    codeLotFournisseur:document.getElementById('f-codef').value,
+    lieuStockage:document.getElementById('f-lieu').value,
+    dateRecolte:document.getElementById('f-drec').value,
+    dateStockage:document.getElementById('f-dstk').value,
+    poidsInitAvant:+document.getElementById('f-pav').value,
+    poidsInitApres:+document.getElementById('f-pap').value,
+    poidsRestant:+document.getElementById('f-pres').value,
+    tauxHygro:+document.getElementById('f-hygro').value,
+    nbrSemenciers:+document.getElementById('f-nsem').value,
+    prixInitial:+document.getElementById('f-prix').value,
+    melange:false, essaiSig:'', note:document.getElementById('f-note').value
+  };
+  if(window._editLot) {
+    const i=db.lots.findIndex(l=>l.codeLOT===code);
+    db.lots[i]=obj; toast('Lot mis à jour ✓','success');
+  } else {
+    db.lots.push(obj); toast('Lot ajouté ✓','success');
+  }
+  closeModal(); renderAll();
+}
+
+// === ESSAI ===
+function editEssai(code) { openEssaiModal(db.essais.find(e=>e.codeEssai===code)); }
+function openEssaiModal(e) {
+  const lotOpts = db.lots.map(l=>`<option value="${l.codeLOT}" ${e&&e.codeLot===l.codeLOT?'selected':''}>${l.codeLOT} — ${getEspeceNom(l.codeEspece)}</option>`).join('');
+  renderModal(e?'Modifier l\'essai':'Nouvel essai de germination', `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Code Essai <span class="required">*</span></label>
+        <input class="form-input" id="f-code" value="${e?e.codeEssai:''}" placeholder="ES012" ${e?'readonly':''}>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Lot testé</label>
+        <select class="form-select" id="f-lot">${lotOpts}</select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Date de l'essai</label>
+        <input class="form-input" type="date" id="f-date" value="${e?e.dateEssai:''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Taux de germination (%)</label>
+        <input class="form-input" type="number" id="f-taux" value="${e?e.tauxGermination:''}" min="0" max="100">
+      </div>
+    </div>
+    <div class="form-row single">
+      <div class="form-group">
+        <label class="form-label">Résultat significatif ?</label>
+        <select class="form-select" id="f-sig">
+          <option value="true" ${e&&e.significatif?'selected':''}>Oui</option>
+          <option value="false" ${e&&!e.significatif?'selected':''}>Non</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row single">
+      <div class="form-group">
+        <label class="form-label">Note / Observation</label>
+        <textarea class="form-textarea" id="f-note">${e?e.note:''}</textarea>
+      </div>
+    </div>
+  `, 'saveEssai');
+  window._editEssai = e;
+}
+
+function saveEssai() {
+  const code = document.getElementById('f-code').value.trim();
+  const taux = +document.getElementById('f-taux').value;
+  if(!code) { toast('Code essai obligatoire', 'error'); return; }
+  const obj = {
+    codeEssai:code, codeLot:document.getElementById('f-lot').value,
+    dateEssai:document.getElementById('f-date').value,
+    tauxGermination:taux, significatif:document.getElementById('f-sig').value==='true',
+    note:document.getElementById('f-note').value
+  };
+  if(window._editEssai) {
+    const i=db.essais.findIndex(e=>e.codeEssai===code);
+    db.essais[i]=obj; toast('Essai mis à jour ✓','success');
+  } else {
+    db.essais.push(obj); toast('Essai ajouté ✓','success');
+  }
+  closeModal(); renderAll();
+}
+
+// === FOURNISSEUR ===
+function editFournisseur(code) { openFournisseurModal(db.fournisseurs.find(f=>f.codeFournisseur===code)); }
+function openFournisseurModal(f) {
+  const paysOpts = db.pays.map(p=>`<option value="${p.codePays}" ${f&&f.pays===p.codePays?'selected':''}>${p.nom}</option>`).join('');
+  renderModal(f?'Modifier le fournisseur':'Nouveau fournisseur', `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Code <span class="required">*</span></label>
+        <input class="form-input" id="f-code" value="${f?f.codeFournisseur:''}" placeholder="F16" ${f?'readonly':''}>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nom <span class="required">*</span></label>
+        <input class="form-input" id="f-nom" value="${f?f.nom:''}" placeholder="DRPF Dakar">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Pays</label>
+        <select class="form-select" id="f-pays">${paysOpts}</select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Téléphone</label>
+        <input class="form-input" id="f-tel" value="${f?f.telephone:''}" placeholder="+221 33 ...">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Fax</label>
+        <input class="form-input" id="f-fax" value="${f?f.fax:''}" placeholder="+221 33 ...">
+      </div>
+    </div>
+    <div class="form-row single">
+      <div class="form-group">
+        <label class="form-label">Adresse</label>
+        <textarea class="form-textarea" id="f-adr">${f?f.adresse:''}</textarea>
+      </div>
+    </div>
+  `, 'saveFournisseur');
+  window._editFournisseur = f;
+}
+
+function saveFournisseur() {
+  const code = document.getElementById('f-code').value.trim();
+  const nom = document.getElementById('f-nom').value.trim();
+  if(!code||!nom) { toast('Code et nom obligatoires', 'error'); return; }
+  const obj = { codeFournisseur:code, nom, pays:document.getElementById('f-pays').value,
+    telephone:document.getElementById('f-tel').value, fax:document.getElementById('f-fax').value,
+    adresse:document.getElementById('f-adr').value };
+  if(window._editFournisseur) {
+    const i=db.fournisseurs.findIndex(f=>f.codeFournisseur===code);
+    db.fournisseurs[i]=obj; toast('Fournisseur mis à jour ✓','success');
+  } else {
+    db.fournisseurs.push(obj); toast('Fournisseur ajouté ✓','success');
+  }
+  closeModal(); renderAll();
+}
+
+// === PROVENANCE ===
+function editProvenance(code) { openProvenanceModal(db.provenances.find(p=>p.codeProv===code)); }
+function openProvenanceModal(p) {
+  const paysOpts = db.pays.map(x=>`<option value="${x.codePays}" ${p&&p.pays===x.codePays?'selected':''}>${x.nom}</option>`).join('');
+  renderModal(p?'Modifier la provenance':'Nouvelle provenance', `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Code <span class="required">*</span></label>
+        <input class="form-input" id="f-code" value="${p?p.codeProv:''}" placeholder="PR15" ${p?'readonly':''}>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Désignation</label>
+        <input class="form-input" id="f-des" value="${p?p.designation:''}" placeholder="Forêt de Mbour">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Région</label>
+        <input class="form-input" id="f-reg" value="${p?p.region:''}" placeholder="Thiès">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Pays</label>
+        <select class="form-select" id="f-pays">${paysOpts}</select>
+      </div>
+    </div>
+  `, 'saveProvenance');
+  window._editProvenance = p;
+}
+
+function saveProvenance() {
+  const code = document.getElementById('f-code').value.trim();
+  if(!code) { toast('Code obligatoire', 'error'); return; }
+  const obj = { codeProv:code, designation:document.getElementById('f-des').value,
+    region:document.getElementById('f-reg').value, pays:document.getElementById('f-pays').value };
+  if(window._editProvenance) {
+    const i=db.provenances.findIndex(p=>p.codeProv===code);
+    db.provenances[i]=obj; toast('Provenance mise à jour ✓','success');
+  } else {
+    db.provenances.push(obj); toast('Provenance ajoutée ✓','success');
+  }
+  closeModal(); renderAll();
+}
+
+// === DESTINATAIRE ===
+function editDestinataire(code) { openDestinataireModal(db.destinataires.find(d=>d.codeDest===code)); }
+function openDestinataireModal(d) {
+  const paysOpts = db.pays.map(p=>`<option value="${p.codePays}" ${d&&d.pays===p.codePays?'selected':''}>${p.nom}</option>`).join('');
+  renderModal(d?'Modifier le destinataire':'Nouveau destinataire', `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Code <span class="required">*</span></label>
+        <input class="form-input" id="f-code" value="${d?d.codeDest:''}" placeholder="D08" ${d?'readonly':''}>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nom <span class="required">*</span></label>
+        <input class="form-input" id="f-nom" value="${d?d.nom:''}" placeholder="ONG Verte">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Pays</label>
+        <select class="form-select" id="f-pays">${paysOpts}</select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Téléphone</label>
+        <input class="form-input" id="f-tel" value="${d?d.telephone:''}" placeholder="+221 33 ...">
+      </div>
+    </div>
+    <div class="form-row single">
+      <div class="form-group">
+        <label class="form-label">Adresse</label>
+        <textarea class="form-textarea" id="f-adr">${d?d.adresse:''}</textarea>
+      </div>
+    </div>
+  `, 'saveDestinataire');
+  window._editDestinataire = d;
+}
+
+function saveDestinataire() {
+  const code = document.getElementById('f-code').value.trim();
+  const nom = document.getElementById('f-nom').value.trim();
+  if(!code||!nom) { toast('Code et nom obligatoires', 'error'); return; }
+  const obj = { codeDest:code, nom, pays:document.getElementById('f-pays').value,
+    telephone:document.getElementById('f-tel').value, adresse:document.getElementById('f-adr').value };
+  if(window._editDestinataire) {
+    const i=db.destinataires.findIndex(d=>d.codeDest===code);
+    db.destinataires[i]=obj; toast('Destinataire mis à jour ✓','success');
+  } else {
+    db.destinataires.push(obj); toast('Destinataire ajouté ✓','success');
+  }
+  closeModal(); renderAll();
+}
+
+// === REGLEMENT ===
+function editReglement(code) { openReglementModal(db.reglements.find(r=>r.codeReglement===code)); }
+function openReglementModal(r) {
+  const fouOpts = db.fournisseurs.map(f=>`<option value="${f.codeFournisseur}" ${r&&r.codeFournisseur===f.codeFournisseur?'selected':''}>${f.nom}</option>`).join('');
+  const lotOpts = db.lots.map(l=>`<option value="${l.codeLOT}" ${r&&r.codeLot===l.codeLOT?'selected':''}>${l.codeLOT}</option>`).join('');
+  renderModal(r?'Modifier le règlement':'Nouveau règlement', `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Code <span class="required">*</span></label>
+        <input class="form-input" id="f-code" value="${r?r.codeReglement:''}" placeholder="R007" ${r?'readonly':''}>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Montant (FCFA)</label>
+        <input class="form-input" type="number" id="f-mnt" value="${r?r.montant:''}">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Fournisseur</label>
+        <select class="form-select" id="f-fourn">${fouOpts}</select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Lot concerné</label>
+        <select class="form-select" id="f-lot">${lotOpts}</select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Date règlement</label>
+        <input class="form-input" type="date" id="f-date" value="${r?r.dateReglement:''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mode de paiement</label>
+        <select class="form-select" id="f-mode">
+          <option ${r&&r.mode==='Virement'?'selected':''}>Virement</option>
+          <option ${r&&r.mode==='Chèque'?'selected':''}>Chèque</option>
+          <option ${r&&r.mode==='Espèces'?'selected':''}>Espèces</option>
+          <option ${r&&r.mode==='Virement international'?'selected':''}>Virement international</option>
+        </select>
+      </div>
+    </div>
+  `, 'saveReglement');
+  window._editReglement = r;
+}
+
+function saveReglement() {
+  const code = document.getElementById('f-code').value.trim();
+  if(!code) { toast('Code obligatoire', 'error'); return; }
+  const obj = { codeReglement:code, codeFournisseur:document.getElementById('f-fourn').value,
+    codeLot:document.getElementById('f-lot').value, montant:+document.getElementById('f-mnt').value,
+    dateReglement:document.getElementById('f-date').value, mode:document.getElementById('f-mode').value };
+  if(window._editReglement) {
+    const i=db.reglements.findIndex(r=>r.codeReglement===code);
+    db.reglements[i]=obj; toast('Règlement mis à jour ✓','success');
+  } else {
+    db.reglements.push(obj); toast('Règlement ajouté ✓','success');
+  }
+  closeModal(); renderAll();
+}
+
+// === PAYS ===
+function editPays(code) { openPaysModal(db.pays.find(p=>p.codePays===code)); }
+function openPaysModal(p) {
+  renderModal(p?'Modifier le pays':'Nouveau pays', `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Code pays <span class="required">*</span></label>
+        <input class="form-input" id="f-code" value="${p?p.codePays:''}" placeholder="CIV" maxlength="3" ${p?'readonly':''}>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nom du pays <span class="required">*</span></label>
+        <input class="form-input" id="f-nom" value="${p?p.nom:''}" placeholder="Côte d'Ivoire">
+      </div>
+    </div>
+    <div class="form-row single">
+      <div class="form-group">
+        <label class="form-label">Région</label>
+        <input class="form-input" id="f-reg" value="${p?p.region:''}" placeholder="Afrique de l'Ouest">
+      </div>
+    </div>
+  `, 'savePays');
+  window._editPays = p;
+}
+
+function savePays() {
+  const code = document.getElementById('f-code').value.trim().toUpperCase();
+  const nom = document.getElementById('f-nom').value.trim();
+  if(!code||!nom) { toast('Code et nom obligatoires', 'error'); return; }
+  const obj = { codePays:code, nom, region:document.getElementById('f-reg').value };
+  if(window.Security) {
+    const errs = Security.validate('pays', obj);
+    if(errs.length) { toast(errs[0], 'error'); return; }
+  }
+  if(window._editPays) {
+    const i=db.pays.findIndex(p=>p.codePays===code);
+    db.pays[i]=obj; toast('Pays mis à jour ✓','success');
+  } else {
+    if(db.pays.find(p=>p.codePays===code)) { toast('Code pays déjà utilisé','error'); return; }
+    db.pays.push(obj); toast('Pays ajouté ✓','success');
+  }
+  if(window.Utils) Utils.saveDB(db);
+  closeModal(); renderAll();
+}
+
+// === EXPEDITION ===
+function editExpedition(bordereau, lot) {
+  const ex = db.expeditions.find(e => e.codeBordereau === bordereau && e.codeLotExp === lot);
+  openExpeditionModal(ex);
+}
+
+function openExpeditionModal(ex) {
+  const lotOpts = db.lots.map(l => `<option value="${l.codeLOT}" ${ex&&ex.codeLotExp===l.codeLOT?'selected':''}>${l.codeLOT} — ${getEspeceNom(l.codeEspece)}</option>`).join('');
+  const destOpts = db.destinataires.map(d => `<option value="${d.codeDest}" ${ex&&ex.codeDestinataire===d.codeDest?'selected':''}>${d.nom}</option>`).join('');
+  
+  renderModal(ex?'Modifier l\'expédition':'Nouvelle expédition', `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">N° Bordereau <span class="required">*</span></label>
+        <input class="form-input" id="f-bord" value="${ex?ex.codeBordereau:''}" placeholder="BD015" ${ex?'readonly':''}>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Date expédition</label>
+        <input class="form-input" type="date" id="f-date" value="${ex?ex.dateExp:''}">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Lot expédié <span class="required">*</span></label>
+        <select class="form-select" id="f-lot" ${ex?'disabled':''}>${lotOpts}</select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Destinataire</label>
+        <select class="form-select" id="f-dest">${destOpts}</select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Poids (kg)</label>
+        <input class="form-input" type="number" id="f-poids" value="${ex?ex.poidsExp:''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Prix (FCFA)</label>
+        <input class="form-input" type="number" id="f-prix" value="${ex?ex.prixExp:''}">
+      </div>
+    </div>
+  `, 'saveExpedition');
+  window._editExpedition = ex;
+}
+
+function saveExpedition() {
+  const bord = document.getElementById('f-bord').value.trim();
+  const lot = document.getElementById('f-lot').value;
+  if(!bord||!lot) { toast('Bordereau et Lot obligatoires', 'error'); return; }
+
+  const obj = {
+    codeBordereau: bord,
+    codeLotExp: lot,
+    codeDestinataire: document.getElementById('f-dest').value,
+    poidsExp: +document.getElementById('f-poids').value,
+    prixExp: +document.getElementById('f-prix').value,
+    dateExp: document.getElementById('f-date').value
+  };
+
+  if(window._editExpedition) {
+    const idx = db.expeditions.indexOf(window._editExpedition);
+    if (idx >= 0) db.expeditions[idx] = obj;
+    toast('Expédition mise à jour ✓', 'success');
+  } else {
+    if(db.expeditions.find(e => e.codeBordereau === bord && e.codeLotExp === lot)) {
+      toast('Ce lot existe déjà dans ce bordereau', 'error'); return;
+    }
+    db.expeditions.push(obj);
+    toast('Expédition ajoutée ✓', 'success');
+  }
+  if(window.Utils) Utils.saveDB(db);
+  closeModal(); renderAll();
+}
+
+// =====================================================
+// DELETE
+// =====================================================
+function confirmDelete(table, key, val) {
+  if(!confirm(`Supprimer cet enregistrement ? Cette action est irréversible.`)) return;
+  const i = db[table].findIndex(r=>String(r[key])===String(val));
+  if(i>=0) {
+    db[table].splice(i,1);
+    if(window.Utils) Utils.saveDB(db);
+    toast('Supprimé ✓','success');
+    renderAll();
+  } else toast('Enregistrement introuvable','error');
+}
+
+// =====================================================
+// EXPORT CSV
+// =====================================================
+function exportCSV(table) {
+  const arr = db[table];
+  if(!arr||!arr.length) { toast('Aucune donnée à exporter','error'); return; }
+  if(window.Utils) {
+    const ok = Utils.exportCSV(arr, `${table}_export.csv`);
+    if(ok) toast(`Export ${table} réussi ✓`,'success');
+    return;
+  }
+  // Fallback
+  const keys = Object.keys(arr[0]);
+  const rows = [keys.join(';'), ...arr.map(r=>keys.map(k=>'"'+(r[k]||'')+'"').join(';'))];
+  const blob = new Blob(['\uFEFF'+rows.join('\n')], {type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=`${table}_export.csv`; a.click();
+  toast(`Export ${table} réussi ✓`,'success');
+}
+
+// =====================================================
+// TOAST
+// =====================================================
+function toast(msg, type='success') {
+  if(window.Utils) { Utils.toast(msg, type); return; }
+  const t=document.createElement('div');
+  t.className=`toast ${type}`;
+  t.textContent=`${type==='success'?'✓':'✕'} ${msg}`;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(()=>t.remove(), 3500);
+}
+
+// =====================================================
+// INIT FILTERS
+// =====================================================
+function initFilters() {
+  // Genre filter for especes
+  const fg = document.getElementById('filter-genre-espece');
+  if(fg) db.genres.forEach(g=>{ const o=document.createElement('option'); o.value=g.id; o.textContent=g.nom; fg.appendChild(o); });
+
+  // Famille filter
+  const ff = document.getElementById('filter-famille-espece');
+  if(ff) [...new Set(db.especes.map(e=>e.famille))].sort().forEach(f=>{ const o=document.createElement('option'); o.value=f; o.textContent=f; ff.appendChild(o); });
+
+  // Espece filter for lots
+  const fe = document.getElementById('filter-espece-lots');
+  if(fe) db.especes.forEach(e=>{ const o=document.createElement('option'); o.value=e.codeespece; o.textContent=e.nom; fe.appendChild(o); });
+
+  // Fournisseur filter for lots
+  const fo = document.getElementById('filter-fourn-lots');
+  if(fo) db.fournisseurs.forEach(f=>{ const o=document.createElement('option'); o.value=f.codeFournisseur; o.textContent=f.nom; fo.appendChild(o); });
+
+  // Lot filter for essais
+  const fl = document.getElementById('filter-lot-essais');
+  if(fl) db.lots.forEach(l=>{ const o=document.createElement('option'); o.value=l.codeLOT; o.textContent=l.codeLOT; fl.appendChild(o); });
+
+  // Pays filter for fournisseurs
+  const fp = document.getElementById('filter-pays-fourn');
+  if(fp) db.pays.forEach(p=>{ const o=document.createElement('option'); o.value=p.codePays; o.textContent=p.nom; fp.appendChild(o); });
+}
+
+// =====================================================
+// START
+// =====================================================
+initFilters();
+renderAll();
+
+
+// =====================================================
+// SAISIE MANUELLE
+// =====================================================
+const saisieConfig = {
+  fournisseurs: {
+    titre: 'Ajouter un Fournisseur',
+    icon: '🏭',
+    fields: [
+      {id:'codeFournisseur', label:'Code Fournisseur', type:'text', placeholder:'F16', required:true},
+      {id:'nom', label:'Nom du fournisseur', type:'text', placeholder:'DRPF Dakar', required:true},
+      {id:'pays', label:'Pays', type:'select', source:'pays', valueKey:'codePays', labelKey:'nom'},
+      {id:'telephone', label:'Téléphone', type:'text', placeholder:'+221 33 ...'},
+      {id:'fax', label:'Fax', type:'text', placeholder:'+221 33 ...'},
+      {id:'adresse', label:'Adresse', type:'textarea', placeholder:'BP 123, Ville'},
+    ],
+    table: 'fournisseurs',
+    keyField: 'codeFournisseur',
+    previewFields: ['codeFournisseur','nom','pays','telephone'],
+  },
+  provenances: {
+    titre: 'Ajouter une Provenance',
+    icon: '📍',
+    fields: [
+      {id:'codeProv', label:'Code Provenance', type:'text', placeholder:'PR15', required:true},
+      {id:'designation', label:'Désignation', type:'text', placeholder:'Forêt de Mbour', required:true},
+      {id:'region', label:'Région', type:'text', placeholder:'Thiès'},
+      {id:'pays', label:'Pays', type:'select', source:'pays', valueKey:'codePays', labelKey:'nom'},
+    ],
+    table: 'provenances',
+    keyField: 'codeProv',
+    previewFields: ['codeProv','designation','region','pays'],
+  },
+  destinataires: {
+    titre: 'Ajouter un Destinataire',
+    icon: '👥',
+    fields: [
+      {id:'codeDest', label:'Code Destinataire', type:'text', placeholder:'D08', required:true},
+      {id:'nom', label:'Nom', type:'text', placeholder:'ONG Verte', required:true},
+      {id:'pays', label:'Pays', type:'select', source:'pays', valueKey:'codePays', labelKey:'nom'},
+      {id:'telephone', label:'Téléphone', type:'text', placeholder:'+221 33 ...'},
+      {id:'fax', label:'Fax', type:'text', placeholder:'+221 33 ...'},
+      {id:'adresse', label:'Adresse', type:'textarea', placeholder:'BP 123, Ville'},
+    ],
+    table: 'destinataires',
+    keyField: 'codeDest',
+    previewFields: ['codeDest','nom','pays','telephone'],
+  },
+  lots: {
+    titre: 'Ajouter un Lot',
+    icon: '📦',
+    fields: [
+      {id:'codeLOT', label:'Code Lot', type:'text', placeholder:'SN/2015/000001', required:true},
+      {id:'codeLotFournisseur', label:'Code Lot Fournisseur', type:'text', placeholder:'LF-XXX-001'},
+      {id:'codeEspece', label:'Espèce', type:'select', source:'especes', valueKey:'codeespece', labelKey:'nom', required:true},
+      {id:'codeFournisseur', label:'Fournisseur', type:'select', source:'fournisseurs', valueKey:'codeFournisseur', labelKey:'nom'},
+      {id:'codeProvenance', label:'Provenance', type:'select', source:'provenances', valueKey:'codeProv', labelKey:'designation'},
+      {id:'lieuStockage', label:'Lieu de Stockage', type:'text', placeholder:'Magasin Dakar'},
+      {id:'dateRecolte', label:'Date Récolte', type:'date'},
+      {id:'dateStockage', label:'Date Stockage', type:'date'},
+      {id:'poidsInitAvant', label:'Poids initial avant tri (kg)', type:'number', placeholder:'0'},
+      {id:'poidsInitApres', label:'Poids initial après tri (kg)', type:'number', placeholder:'0'},
+      {id:'poidsRestant', label:'Poids restant (kg)', type:'number', placeholder:'0'},
+      {id:'tauxHygro', label:'Taux hygrométrique (%)', type:'number', placeholder:'0.0', step:'0.1'},
+      {id:'nbrSemenciers', label:'Nombre semenciers', type:'number', placeholder:'0'},
+      {id:'prixInitial', label:'Prix initial (FCFA)', type:'number', placeholder:'0'},
+      {id:'melange', label:'Mélange ?', type:'select', options:['Non','Connu','Inconnu']},
+      {id:'note', label:'Note / Observations', type:'textarea', placeholder:'Remarques éventuelles'},
+    ],
+    table: 'lots',
+    keyField: 'codeLOT',
+    previewFields: ['codeLOT','codeEspece','codeFournisseur','poidsRestant','dateStockage'],
+  },
+  essais: {
+    titre: 'Ajouter un Essai de Germination',
+    icon: '🧪',
+    fields: [
+      {id:'codeEssai', label:'Code Essai', type:'text', placeholder:'ES020', required:true},
+      {id:'codeLot', label:'Lot testé', type:'select', source:'lots', valueKey:'codeLOT', labelKey:'codeLOT', required:true},
+      {id:'dateEssai', label:'Date de l\'essai', type:'date'},
+      {id:'tauxGermination', label:'Taux de germination (%)', type:'number', placeholder:'0', min:'0', max:'100', required:true},
+      {id:'nbrePlantsGramme', label:'Nb plants / gramme', type:'number', placeholder:'0'},
+      {id:'poidsEssai', label:'Poids essai (g)', type:'number', placeholder:'0'},
+      {id:'lieuEssai', label:'Lieu de l\'essai', type:'text', placeholder:'Pépinière Dakar'},
+      {id:'significatif', label:'Résultat significatif ?', type:'select', options:['Oui','Non']},
+      {id:'note', label:'Note / Observation', type:'textarea', placeholder:'Remarques'},
+    ],
+    table: 'essais',
+    keyField: 'codeEssai',
+    previewFields: ['codeEssai','codeLot','dateEssai','tauxGermination','significatif'],
+  },
+  expeditions: {
+    titre: 'Ajouter une Expédition',
+    icon: '🚚',
+    fields: [
+      {id:'codeBordereau', label:'N° Bordereau', type:'text', placeholder:'BD010', required:true},
+      {id:'codeLotExp', label:'Lot expédié', type:'select', source:'lots', valueKey:'codeLOT', labelKey:'codeLOT', required:true},
+      {id:'codeDestinataire', label:'Destinataire', type:'select', source:'destinataires', valueKey:'codeDest', labelKey:'nom'},
+      {id:'poidsExp', label:'Poids expédié (kg)', type:'number', placeholder:'0', required:true},
+      {id:'prixExp', label:'Prix expédition (FCFA)', type:'number', placeholder:'0'},
+      {id:'dateExp', label:'Date expédition', type:'date'},
+    ],
+    table: 'expeditions',
+    keyField: 'codeBordereau',
+    previewFields: ['codeBordereau','codeLotExp','codeDestinataire','poidsExp','dateExp'],
+  },
+  bordereaux: {
+    titre: 'Ajouter un Bordereau',
+    icon: '📋',
+    fields: [
+      {id:'codeBordereau', label:'Code Bordereau', type:'text', placeholder:'BD010', required:true},
+      {id:'dateBordereau', label:'Date', type:'date', required:true},
+      {id:'codeDestinataire', label:'Destinataire', type:'select', source:'destinataires', valueKey:'codeDest', labelKey:'nom'},
+      {id:'poidsTotalBordereau', label:'Poids total (kg)', type:'number', placeholder:'0'},
+      {id:'estVirtuel', label:'Virtuel (Proforma) ?', type:'select', options:['Non','Oui']},
+      {id:'noteBordereau', label:'Note', type:'textarea', placeholder:'Remarques'},
+    ],
+    table: 'bordereaux',
+    keyField: 'codeBordereau',
+    previewFields: ['codeBordereau','dateBordereau','codeDestinataire','poidsTotalBordereau'],
+  },
+  reglements: {
+    titre: 'Ajouter un Règlement',
+    icon: '💳',
+    fields: [
+      {id:'codeReglement', label:'Code Règlement', type:'text', placeholder:'R007', required:true},
+      {id:'codeFournisseur', label:'Fournisseur', type:'select', source:'fournisseurs', valueKey:'codeFournisseur', labelKey:'nom', required:true},
+      {id:'codeLot', label:'Lot concerné', type:'select', source:'lots', valueKey:'codeLOT', labelKey:'codeLOT'},
+      {id:'montant', label:'Montant (FCFA)', type:'number', placeholder:'0', required:true},
+      {id:'dateReglement', label:'Date règlement', type:'date'},
+      {id:'mode', label:'Mode de paiement', type:'select', options:['Virement','Chèque','Espèces','Virement international','Mobile Money']},
+    ],
+    table: 'reglements',
+    keyField: 'codeReglement',
+    previewFields: ['codeReglement','codeFournisseur','montant','dateReglement','mode'],
+  },
+  pays: {
+    titre: 'Ajouter un Pays',
+    icon: '🌍',
+    fields: [
+      {id:'codePays', label:'Code Pays (3 lettres)', type:'text', placeholder:'CIV', maxlength:3, required:true},
+      {id:'nom', label:'Nom du pays', type:'text', placeholder:'Côte d\'Ivoire', required:true},
+      {id:'region', label:'Région', type:'text', placeholder:'Afrique de l\'Ouest'},
+    ],
+    table: 'pays',
+    keyField: 'codePays',
+    previewFields: ['codePays','nom','region'],
+  },
+};
+
+// Add bordereaux table to db if not exists
+if(!db.bordereaux) db.bordereaux = [];
+
+let currentSaisieTable = 'fournisseurs';
+
+function switchSaisie(tableName) {
+  currentSaisieTable = tableName;
+  document.querySelectorAll('#saisie-tabs .chip').forEach((c,i) => {
+    const tables = ['fournisseurs','provenances','destinataires','lots','essais','expeditions','bordereaux','reglements','pays'];
+    c.classList.toggle('active', tables[i] === tableName);
+  });
+  renderSaisieForm(tableName);
+  renderSaisiePreview(tableName);
+}
+
+function renderSaisieForm(tableName) {
+  const cfg = saisieConfig[tableName];
+  if(!cfg) return;
+
+  const fieldsHtml = cfg.fields.map(f => {
+    const req = f.required ? '<span class="required">*</span>' : '';
+    let input = '';
+
+    if(f.type === 'select' && f.source) {
+      const sourceData = db[f.source] || [];
+      const opts = sourceData.map(r =>
+        `<option value="${r[f.valueKey]}">${r[f.valueKey]} — ${r[f.labelKey]||''}</option>`
+      ).join('');
+      input = `<select class="form-select" id="sf-${f.id}"><option value="">— Sélectionner —</option>${opts}</select>`;
+    } else if(f.type === 'select' && f.options) {
+      const opts = f.options.map(o => `<option value="${o}">${o}</option>`).join('');
+      input = `<select class="form-select" id="sf-${f.id}">${opts}</select>`;
+    } else if(f.type === 'textarea') {
+      input = `<textarea class="form-textarea" id="sf-${f.id}" placeholder="${f.placeholder||''}"></textarea>`;
+    } else {
+      const extra = f.step ? `step="${f.step}"` : '';
+      const max = f.maxlength ? `maxlength="${f.maxlength}"` : '';
+      input = `<input class="form-input" id="sf-${f.id}" type="${f.type}" placeholder="${f.placeholder||''}" ${extra} ${max}>`;
+    }
+
+    return `<div class="form-group">
+      <label class="form-label">${f.label} ${req}</label>
+      ${input}
+    </div>`;
+  });
+
+  // Split into rows of 2
+  let rows = '';
+  for(let i=0; i<fieldsHtml.length; i+=2) {
+    if(i+1 < fieldsHtml.length) {
+      rows += `<div class="form-row">${fieldsHtml[i]}${fieldsHtml[i+1]}</div>`;
+    } else {
+      rows += `<div class="form-row single">${fieldsHtml[i]}</div>`;
+    }
+  }
+
+  document.getElementById('saisie-form-container').innerHTML = `
+    <div class="table-container">
+      <div class="table-header">
+        <span class="table-title">${cfg.icon} ${cfg.titre}</span>
+      </div>
+      <div style="padding:20px 24px">
+        ${rows}
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+          <button class="btn btn-ghost" onclick="resetSaisieForm('${tableName}')">🔄 Réinitialiser</button>
+          <button class="btn btn-primary" onclick="saveSaisieRecord('${tableName}')">✚ Ajouter l'enregistrement</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function resetSaisieForm(tableName) {
+  renderSaisieForm(tableName);
+}
+
+function saveSaisieRecord(tableName) {
+  const cfg = saisieConfig[tableName];
+  if(!cfg) return;
+
+  const obj = {};
+  let valid = true;
+
+  for(const f of cfg.fields) {
+    const el = document.getElementById('sf-'+f.id);
+    if(!el) continue;
+    let val = el.value.trim();
+
+    if(f.required && !val) {
+      el.style.borderColor = 'var(--danger)';
+      toast('Champ obligatoire manquant : ' + f.label, 'error');
+      valid = false;
+      continue;
+    }
+    el.style.borderColor = '';
+
+    if(f.type === 'number' && val !== '') val = parseFloat(val) || 0;
+    obj[f.id] = val;
+  }
+
+  if(!valid) return;
+
+  const keyVal = obj[cfg.keyField];
+  if(!keyVal) { toast('Code identifiant manquant', 'error'); return; }
+
+  const tableData = db[cfg.table];
+  if(tableData.find(r => String(r[cfg.keyField]) === String(keyVal))) {
+    toast('Code déjà existant dans la table — modifiez-le.', 'error');
+    return;
+  }
+
+  // Special mappings
+  if(tableName === 'lots') {
+    obj.melange = obj.melange === 'Non' ? false : (obj.melange || false);
+    obj.essaiSig = '';
+  }
+  if(tableName === 'essais') {
+    obj.significatif = obj.significatif === 'Oui';
+    obj.tauxGermination = parseFloat(obj.tauxGermination) || 0;
+    obj.nbrePlantsGramme = parseFloat(obj.nbrePlantsGramme) || 0;
+  }
+  if(tableName === 'pays') {
+    obj.codePays = obj.codePays.toUpperCase();
+  }
+
+  db[cfg.table].push(obj);
+  toast(`✓ ${cfg.titre.replace('Ajouter ','')} ajouté(e) avec succès !`, 'success');
+  resetSaisieForm(tableName);
+  renderSaisiePreview(tableName);
+  updateCounts();
+  renderAll();
+}
+
+function renderSaisiePreview(tableName) {
+  const cfg = saisieConfig[tableName];
+  if(!cfg) return;
+
+  const tableData = db[cfg.table] || [];
+  const container = document.getElementById('saisie-preview-container');
+
+  if(!tableData.length) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">${cfg.icon}</div><p>Aucun enregistrement dans cette table pour l'instant.</p></div>`;
+    return;
+  }
+
+  const headers = cfg.previewFields.map(f => `<th>${f}</th>`).join('');
+  const rows = tableData.slice(-20).reverse().map(r => {
+    const cells = cfg.previewFields.map(f => {
+      let v = r[f];
+      if(typeof v === 'boolean') v = v ? '✓' : '—';
+      return `<td>${v||'—'}</td>`;
+    }).join('');
+    return `<tr>
+      ${cells}
+      <td>
+        <button class="btn btn-danger btn-sm" onclick="deleteSaisieRecord('${tableName}','${cfg.keyField}','${r[cfg.keyField]}')">🗑</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="table-container">
+      <div class="table-header">
+        <span class="table-title">📋 ${tableData.length} enregistrement(s) — ${tableData.length > 20 ? '20 derniers affichés' : 'tous affichés'}</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV('${tableName}')">⬇ Export CSV</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr>${headers}<th>Sup.</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function deleteSaisieRecord(table, keyField, val) {
+  if(!confirm('Supprimer cet enregistrement ?')) return;
+  const i = db[table].findIndex(r => String(r[keyField]) === String(val));
+  if(i >= 0) { db[table].splice(i, 1); renderSaisiePreview(table); updateCounts(); renderAll(); toast('Supprimé ✓','success'); }
+}
+
+// =====================================================
+// IMPORT CSV
+// =====================================================
+const importConfig = {
+  fournisseurs: {
+    label: 'Fournisseurs',
+    icon: '🏭',
+    cols: 'codeFournisseur, nom, pays, adresse, telephone, fax',
+    example: 'F16,DRPF Dakar,SEN,"BP 1234, Dakar",+221 33 xxx,',
+    map: row => ({ codeFournisseur:row[0], nom:row[1], pays:row[2], adresse:row[3], telephone:row[4], fax:row[5]||'' }),
+    key: 'codeFournisseur', table: 'fournisseurs'
+  },
+  provenances: {
+    label: 'Provenances',
+    icon: '📍',
+    cols: 'codeProv, designation, region, pays',
+    example: 'PR15,Forêt de Casamance,Ziguinchor,SEN',
+    map: row => ({ codeProv:row[0], designation:row[1], region:row[2], pays:row[3] }),
+    key: 'codeProv', table: 'provenances'
+  },
+  destinataires: {
+    label: 'Destinataires',
+    icon: '👥',
+    cols: 'codeDest, nom, pays, adresse, telephone, fax',
+    example: 'D08,ENDA Dakar,SEN,"BP 3370, Dakar",+221 33 xxx,',
+    map: row => ({ codeDest:row[0], nom:row[1], pays:row[2], adresse:row[3], telephone:row[4], fax:row[5]||'' }),
+    key: 'codeDest', table: 'destinataires'
+  },
+  lots: {
+    label: 'Lots',
+    icon: '📦',
+    cols: 'codeLOT, codeEspece, codeFournisseur, codeProvenance, dateRecolte, dateStockage, poidsInitApres, poidsRestant, tauxHygro, lieuStockage, prixInitial',
+    example: 'SN/2015/000001,8260,F01,PR01,2015-03-15,2015-04-10,120,95,8.5,Magasin Dakar,45000',
+    map: row => ({
+      codeLOT:row[0], codeEspece:row[1], codeFournisseur:row[2], codeProvenance:row[3]||'',
+      dateRecolte:row[4]||'', dateStockage:row[5]||'',
+      poidsInitAvant:parseFloat(row[6])||0, poidsInitApres:parseFloat(row[6])||0,
+      poidsRestant:parseFloat(row[7])||0, tauxHygro:parseFloat(row[8])||0,
+      lieuStockage:row[9]||'', prixInitial:parseFloat(row[10])||0,
+      melange:false, nbrSemenciers:0, codeLotFournisseur:'', essaiSig:'', note:''
+    }),
+    key: 'codeLOT', table: 'lots'
+  },
+  essais: {
+    label: 'Essais',
+    icon: '🧪',
+    cols: 'codeEssai, codeLot, dateEssai, tauxGermination, nbrePlantsGramme, lieuEssai, significatif',
+    example: 'ES020,SN/2015/000001,2015-05-10,82,15,Pépinière Dakar,Oui',
+    map: row => ({
+      codeEssai:row[0], codeLot:row[1], dateEssai:row[2]||'',
+      tauxGermination:parseFloat(row[3])||0, nbrePlantsGramme:parseFloat(row[4])||0,
+      lieuEssai:row[5]||'', significatif:(row[6]||'').toLowerCase()==='oui', note:''
+    }),
+    key: 'codeEssai', table: 'essais'
+  },
+  expeditions: {
+    label: 'Expéditions',
+    icon: '🚚',
+    cols: 'codeBordereau, codeLotExp, codeDestinataire, poidsExp, prixExp, dateExp',
+    example: 'BD010,SN/2015/000001,D01,25,12000,2015-07-01',
+    map: row => ({
+      codeBordereau:row[0], codeLotExp:row[1], codeDestinataire:row[2],
+      poidsExp:parseFloat(row[3])||0, prixExp:parseFloat(row[4])||0, dateExp:row[5]||''
+    }),
+    key: 'codeBordereau', table: 'expeditions'
+  },
+  reglements: {
+    label: 'Règlements',
+    icon: '💳',
+    cols: 'codeReglement, codeFournisseur, codeLot, montant, dateReglement, mode',
+    example: 'R007,F01,SN/2015/000001,45000,2015-04-30,Virement',
+    map: row => ({
+      codeReglement:row[0], codeFournisseur:row[1], codeLot:row[2],
+      montant:parseFloat(row[3])||0, dateReglement:row[4]||'', mode:row[5]||'Virement'
+    }),
+    key: 'codeReglement', table: 'reglements'
+  },
+  pays: {
+    label: 'Pays',
+    icon: '🌍',
+    cols: 'codePays, nom, region',
+    example: 'CIV,Côte d\'Ivoire,Afrique de l\'Ouest',
+    map: row => ({ codePays:row[0].toUpperCase(), nom:row[1], region:row[2]||'' }),
+    key: 'codePays', table: 'pays'
+  },
+};
+
+function renderImportCards() {
+  const container = document.getElementById('import-cards');
+  if(!container) return;
+
+  container.innerHTML = Object.entries(importConfig).map(([key, cfg]) => `
+    <div class="table-container" style="margin:0">
+      <div class="table-header">
+        <span class="table-title">${cfg.icon} ${cfg.label}</span>
+        <span class="badge badge-green">${(db[cfg.table]||[]).length} enr.</span>
+      </div>
+      <div style="padding:16px">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.8px;color:var(--text3);margin-bottom:6px">Colonnes attendues</div>
+        <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--accent2);background:var(--bg3);padding:8px;border-radius:6px;margin-bottom:10px;word-break:break-all">${cfg.cols}</div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:4px">Exemple (1 ligne) :</div>
+        <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text2);background:var(--bg3);padding:6px 8px;border-radius:6px;margin-bottom:12px;word-break:break-all">${cfg.example}</div>
+        <label style="display:block;cursor:pointer">
+          <input type="file" accept=".csv,.txt" style="display:none" onchange="importCSV(event,'${key}')">
+          <div class="btn btn-primary" style="width:100%;justify-content:center">📂 Choisir fichier CSV</div>
+        </label>
+      </div>
+    </div>
+  `).join('');
+}
+
+function importCSV(event, tableKey) {
+  const cfg = importConfig[tableKey];
+  const file = event.target.files[0];
+  if(!file) return;
+
+  // Validation sécurité fichier
+  if(window.Security) {
+    const fileErrors = Security.validateCSVFile(file);
+    if(fileErrors.length) { toast(fileErrors[0], 'error'); event.target.value=''; return; }
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const text = e.target.result;
+    const lines = text.split('\n').filter(l => l.trim());
+
+    let added = 0, skipped = 0, errors = [];
+
+    lines.forEach((line, idx) => {
+      // Détection robuste de l'en-tête
+      if(idx === 0) {
+        const firstCell = line.split(/[;,]/)[0].trim();
+        if(isNaN(parseFloat(firstCell)) && !/^[A-Z0-9\/]/.test(firstCell.toUpperCase())) return;
+      }
+
+      const row = parseCSVLine(line);
+
+      // Validation sécurité ligne
+      if(window.Security && !Security.validateCSVRow(row, 1)) {
+        errors.push('Ligne ' + (idx+1) + ': contenu suspect ignoré (XSS/injection détecté)');
+        return;
+      }
+
+      try {
+        const obj = cfg.map(row);
+        const keyVal = obj[cfg.key];
+        if(!keyVal) { skipped++; return; }
+
+        // Validation métier via Security
+        const entityMap = {fournisseurs:'fournisseur',provenances:'provenance',destinataires:'destinataire',lots:'lot',essais:'essai',expeditions:'expedition',reglements:'reglement',pays:'pays'};
+        if(window.Security && entityMap[tableKey]) {
+          const errs = Security.validate(entityMap[tableKey], obj);
+          if(errs.length) { errors.push('Ligne '+(idx+1)+': '+errs[0]); skipped++; return; }
+        }
+
+        if(db[cfg.table].find(r => String(r[cfg.key]) === String(keyVal))) {
+          skipped++;
+        } else {
+          db[cfg.table].push(obj);
+          added++;
+        }
+      } catch(err) {
+        errors.push('Ligne ' + (idx+1) + ': ' + err.message);
+      }
+    });
+
+    // Sauvegarde automatique après import
+    if(window.Utils && added > 0) Utils.saveDB(db);
+
+    const result = document.getElementById('import-result');
+    result.innerHTML = `
+      <div class="table-container" style="padding:16px 20px">
+        <div style="font-size:14px;font-weight:500;color:var(--text);margin-bottom:8px">
+          ${cfg.icon} Import ${cfg.label} terminé
+        </div>
+        <div style="display:flex;gap:16px;font-size:13px">
+          <span><span class="badge badge-green">✓ ${added} ajouté(s)</span></span>
+          <span><span class="badge badge-orange">⚠ ${skipped} ignoré(s)</span></span>
+          ${errors.length ? '<span><span class="badge badge-red">✕ '+errors.length+' erreur(s)</span></span>' : ''}
+        </div>
+        ${errors.length ? '<div style="margin-top:10px;font-size:11px;color:var(--danger)">'+errors.slice(0,5).map(e=>e.replace(/</g,'&lt;')).join('<br>')+'</div>' : ''}
+      </div>`;
+
+    toast(`Import ${cfg.label}: ${added} ajoutés, ${skipped} ignorés`, added > 0 ? 'success' : 'error');
+    updateCounts(); renderAll(); renderImportCards();
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function parseCSVLine(line) {
+  return window.Utils ? Utils.parseCSVLine(line) : line.split(';').map(s=>s.trim());
+}
+
+// Init
+switchSaisie('fournisseurs');
+renderImportCards();
+
+// =====================================================
+// PERSISTANCE LOCALSTORAGE
+// =====================================================
+(function initPersistence() {
+  if(!window.Utils) return;
+  const saved = Utils.loadDB();
+  if(saved) {
+    // Fusionner : les données sauvegardées enrichissent la base initiale
+    Object.keys(saved).forEach(k => {
+      if(Array.isArray(saved[k]) && Array.isArray(db[k])) {
+        // Ajouter les entrées sauvegardées qui n'existent pas dans la base initiale
+        const keyMap = {especes:'codeespece',genres:'id',lots:'codeLOT',essais:'codeEssai',fournisseurs:'codeFournisseur',provenances:'codeProv',destinataires:'codeDest',expeditions:'codeBordereau',reglements:'codeReglement',pays:'codePays',bordereaux:'codeBordereau'};
+        const keyField = keyMap[k];
+        if(keyField) {
+          saved[k].forEach(row => {
+            if(!db[k].find(r => String(r[keyField])===String(row[keyField]))) {
+              db[k].push(row);
+            }
+          });
+        }
+      }
+    });
+    toast('Données restaurées depuis la sauvegarde locale ✓','success');
+    renderAll(); updateCounts();
+  }
+})();
+
+</script>
+</body>
+</html>
+
